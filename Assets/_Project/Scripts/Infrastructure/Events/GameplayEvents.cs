@@ -1,0 +1,73 @@
+using System.Collections.Generic;
+using Tetriblox.Gameplay.Pieces;
+
+namespace Tetriblox.Infrastructure.Events
+{
+    /// <summary>Fires when a new tetromino spawns on the board.</summary>
+    public class PieceSpawnedEvent : IEvent
+    {
+        public TetrominoType PieceType { get; }
+        public PieceSpawnedEvent(TetrominoType type) => PieceType = type;
+    }
+
+    /// <summary>Fires when the active piece moves left, right, or slides down.</summary>
+    public class PieceMovedEvent : IEvent
+    {
+        public Vector2I NewPosition { get; }
+        public PieceMovedEvent(Vector2I pos) => NewPosition = pos;
+    }
+
+    /// <summary>Fires when the active piece rotates. Represents the target orientation.</summary>
+    public class PieceRotatedEvent : IEvent
+    {
+        public RotationState NewRotation { get; }
+        public PieceRotatedEvent(RotationState rotation) => NewRotation = rotation;
+    }
+
+    /// <summary>Fires when the active piece is locked into the board cells.</summary>
+    public class PieceLockedEvent : IEvent
+    {
+        public TetrominoType PieceType { get; }
+        public Vector2I LockPosition { get; }
+        public PieceLockedEvent(TetrominoType type, Vector2I pos)
+        {
+            PieceType = type;
+            LockPosition = pos;
+        }
+    }
+
+    /// <summary>Fires when one or more grid lines are successfully cleared.</summary>
+    public class LineClearedEvent : IEvent
+    {
+        public List<int> RowIndices { get; }
+        public LineClearedEvent(List<int> rows) => RowIndices = rows;
+    }
+
+    /// <summary>Fires BEFORE lines are cleared and grid rows are shifted downward.</summary>
+    public class PreLineClearedEvent : IEvent
+    {
+        public List<int> RowIndices { get; }
+        public PreLineClearedEvent(List<int> rows) => RowIndices = rows;
+    }
+
+    /// <summary>Fires when level victory objectives are fulfilled.</summary>
+    public class VictoryEvent : IEvent
+    {
+        public int Score { get; }
+        public VictoryEvent(int score) => Score = score;
+    }
+
+    /// <summary>Fires when blocks overflow the board visible height bounds.</summary>
+    public class FailureEvent : IEvent
+    {
+        public string Reason { get; }
+        public FailureEvent(string reason) => Reason = reason;
+    }
+
+    /// <summary>Fires when a powerup is activated.</summary>
+    public class PowerupUsedEvent : IEvent
+    {
+        public string PowerupType { get; }
+        public PowerupUsedEvent(string type) => PowerupType = type;
+    }
+}

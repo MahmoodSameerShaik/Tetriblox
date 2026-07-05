@@ -1,0 +1,16 @@
+{
+  "name": "Tetriblox.Services",
+  "rootNamespace": "Tetriblox.Services",
+  "references": [
+    "Tetriblox.Infrastructure"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

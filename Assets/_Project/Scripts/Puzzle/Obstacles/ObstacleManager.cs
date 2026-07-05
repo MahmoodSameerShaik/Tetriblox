@@ -1,0 +1,121 @@
+using System.Collections.Generic;
+using Tetriblox.Gameplay;
+using Tetriblox.Gameplay.Board;
+using Tetriblox.Infrastructure.Events;
+using Tetriblox.Infrastructure.Logging;
+
+namespace Tetriblox.Puzzle.Obstacles
+{
+    /// <summary>
+    /// Coordinates obstacle mutations, damage, and radius explosions in response to gameplay grid events.
+    /// Decoupled from core physics loops.
+    /// </summary>
+    public class ObstacleManager
+    {
+        private readonly Gameplay.Board.Board _board;
+        private readonly IEventBus _eventBus;
+        private readonly ITetribloxLogger _logger;
+
+        public ObstacleManager(Gameplay.Board.Board board, IEventBus eventBus, ITetribloxLogger logger)
+        {
+            _board = board;
+            _eventBus = eventBus;
+            _logger = logger;
+
+            // Subscribe to pre-clearing events to perform adjustments prior to gravity shifts
+            _eventBus.Subscribe<PreLineClearedEvent>(OnPreLineCleared);
+        }
+
+        /// <summary>
+        /// Unsubscribes handlers to prevent leakages.
+        /// </summary>
+        public void Dispose()
+        {
+            _eventBus.Unsubscribe<PreLineClearedEvent>(OnPreLineCleared);
+        }
+
+        private void OnPreLineCleared(PreLineClearedEvent evt)
+        {
+            _logger.Log(LogSeverity.Verbose, "ObstacleManager processing pre-line-clear damage.", "PUZZLE");
+            
+            HashSet<Vector2I> processedAdjacent = new();
+
+            // 1. Process damage to cells adjacent to cleared rows
+            foreach (int y in evt.RowIndices)
+            {
+                for (int x = 0; x < _board.Configuration.Width; x++)
+                {
+                    // Scan four cardinal directions around the cell being cleared
+                    CheckAndDamageAdjacent(new Vector2I(x, y), new Vector2I(-1, 0), processedAdjacent); // Left
+                    CheckAndDamageAdjacent(new Vector2I(x, y), new Vector2I(1, 0), processedAdjacent);  // Right
+                    CheckAndDamageAdjacent(new Vector2I(x, y), new Vector2I(0, -1), processedAdjacent); // Down
+                    CheckAndDamageAdjacent(new Vector2I(x, y), new Vector2I(0, 1), processedAdjacent);  // Up
+                }
+            }
+
+            // 2. Trigger explosion/cleared behaviors for obstacles inside the cleared rows themselves
+            foreach (int y in evt.RowIndices)
+            {
+                for (int x = 0; x < _board.Configuration.Width; x++)
+                {
+                    Vector2I pos = new Vector2I(x, y);
+                    CellState cell = _board.GetCell(pos);
+                    if (cell.IsOccupied && !string.IsNullOrEmpty(cell.ObstacleType))
+                    {
+                        Obstacle? obs = ObstacleRegistry.Get(cell.ObstacleType);
+                        if (obs != null)
+                        {
+                            _logger.Log(LogSeverity.Verbose, $"Obstacle cleared: {cell.ObstacleType} at {pos}", "PUZZLE");
+                            
+                            // Let the obstacle modify its cell (e.g. detonate bomb)
+                            obs.OnCleared(_board, pos, ref cell);
+                            _board.SetCell(pos, cell);
+
+                            // Notify objective listeners of the destruction of this obstacle type
+                            _eventBus.Publish(new DestroyObstacleObjectiveEvent(cell.ObstacleType));
+                        }
+                    }
+                }
+            }
+        }
+
+        private void CheckAndDamageAdjacent(Vector2I origin, Vector2I direction, HashSet<Vector2I> processed)
+        {
+            Vector2I target = origin + direction;
+            if (!_board.IsWithinBounds(target) || processed.Contains(target)) return;
+
+            CellState cell = _board.GetCell(target);
+            if (cell.IsOccupied && !string.IsNullOrEmpty(cell.ObstacleType))
+            {
+                Obstacle? obs = ObstacleRegistry.Get(cell.ObstacleType);
+                if (obs != null)
+                {
+                    processed.Add(target);
+                    int prevIntegrity = cell.Integrity;
+                    
+                    obs.OnLineClearedAdjacent(_board, target, ref cell);
+                    _board.SetCell(target, cell);
+
+                    if (prevIntegrity != cell.Integrity)
+                    {
+                        _logger.Log(LogSeverity.Verbose, $"Obstacle damaged: {cell.ObstacleType} at {target} ({prevIntegrity} -> {cell.Integrity})", "PUZZLE");
+                        
+                        if (cell.Integrity <= 0)
+                        {
+                            _eventBus.Publish(new DestroyObstacleObjectiveEvent(cell.ObstacleType));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Event used to report obstacle destruction to the ObjectiveManager.
+    /// </summary>
+    public class DestroyObstacleObjectiveEvent : IEvent
+    {
+        public string ObstacleType { get; }
+        public DestroyObstacleObjectiveEvent(string type) => ObstacleType = type;
+    }
+}
