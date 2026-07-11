@@ -371,7 +371,9 @@ namespace Tetriblox.Tests
             engine.ExecuteCommand(new HardDropCommand());
 
             Assert.AreEqual(TetrominoType.I, engine.ActivePiece!.Type);
-            Assert.IsTrue(engine.Board.GetCell(new Vector2I(2, 0)).IsOccupied);
+            // O-piece local blocks are offset (+1,+1)..(+2,+2) from Position, so with
+            // SpawnPosition.X=2 and no lateral movement it lands at columns 3-4, not column 2.
+            Assert.IsTrue(engine.Board.GetCell(new Vector2I(3, 0)).IsOccupied);
 
             // Call Undo
             bool undoSuccess = engine.Undo();
@@ -379,7 +381,7 @@ namespace Tetriblox.Tests
 
             // Reverted
             Assert.AreEqual(TetrominoType.O, engine.ActivePiece!.Type);
-            Assert.IsFalse(engine.Board.GetCell(new Vector2I(2, 0)).IsOccupied);
+            Assert.IsFalse(engine.Board.GetCell(new Vector2I(3, 0)).IsOccupied);
         }
 
         [Test]
