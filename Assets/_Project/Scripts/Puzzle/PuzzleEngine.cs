@@ -175,7 +175,7 @@ namespace Tetriblox.Puzzle
             string? obstacleType = cell.ObstacleType;
             if (!string.IsNullOrEmpty(obstacleType))
             {
-                Obstacle? obs = ObstacleRegistry.Get(obstacleType);
+                BoardEntity? obs = ObstacleRegistry.Get(obstacleType);
                 if (obs != null)
                 {
                     obs.OnCleared(board, pos, ref cell);
@@ -223,7 +223,7 @@ namespace Tetriblox.Puzzle
                 string? obstacleType = cell.ObstacleType;
                 if (!string.IsNullOrEmpty(obstacleType))
                 {
-                    Obstacle? obs = ObstacleRegistry.Get(obstacleType);
+                    BoardEntity? obs = ObstacleRegistry.Get(obstacleType);
                     if (obs != null)
                     {
                         obs.OnCleared(board, pos, ref cell);

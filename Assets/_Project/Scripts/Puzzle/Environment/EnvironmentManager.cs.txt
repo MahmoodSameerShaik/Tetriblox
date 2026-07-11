@@ -4,6 +4,7 @@ using Tetriblox.Gameplay;
 using Tetriblox.Gameplay.Board;
 using Tetriblox.Infrastructure.Events;
 using Tetriblox.Infrastructure.Logging;
+using Tetriblox.Puzzle.Triggers;
 using UnityEngine;
 
 namespace Tetriblox.Puzzle.Environment

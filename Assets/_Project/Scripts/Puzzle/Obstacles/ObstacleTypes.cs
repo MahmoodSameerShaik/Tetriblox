@@ -172,7 +172,7 @@ namespace Tetriblox.Puzzle.Obstacles
                             // If it's an obstacle, trigger its own OnCleared
                             if (!string.IsNullOrEmpty(targetCell.ObstacleType))
                             {
-                                Obstacle? obs = ObstacleRegistry.Get(targetCell.ObstacleType);
+                                BoardEntity? obs = ObstacleRegistry.Get(targetCell.ObstacleType);
                                 if (obs != null)
                                 {
                                     obs.OnCleared(board, targetPos, ref targetCell);
@@ -209,15 +209,10 @@ namespace Tetriblox.Puzzle.Obstacles
             ["BombBlock"] = new BombBlock(),
             ["WoodBlock"] = new WoodBlock(),
             ["StoneBlock"] = new StoneBlock(),
-            ["KeyBlock"] = new KeyBlock(),
+            ["KeyBlock"] = new KeyBlock()
 
-            // Sprint 9 Advanced Entities
-            ["PortalTile"] = new Tetriblox.Puzzle.BoardEntities.PortalTile(),
-            ["ConveyorTile"] = new Tetriblox.Puzzle.BoardEntities.ConveyorTile(),
-            ["SwitchTile"] = new Tetriblox.Puzzle.BoardEntities.SwitchTile(),
-            ["LaserTile"] = new Tetriblox.Puzzle.BoardEntities.LaserTile(),
-            ["CrateBlock"] = new Tetriblox.Puzzle.BoardEntities.CrateBlock(),
-            ["TntBlock"] = new Tetriblox.Puzzle.BoardEntities.TntBlock()
+            // Sprint 9 Advanced Entities (PortalTile, ConveyorTile, SwitchTile, LaserTile,
+            // CrateBlock, TntBlock) are deferred until Sprint 9 - see Sprint9Entities.cs.txt
         };
 
         /// <summary>

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Tetriblox.Gameplay;
 using Tetriblox.Gameplay.Board;
 using Tetriblox.Infrastructure.Events;
 using Tetriblox.Infrastructure.Logging;
