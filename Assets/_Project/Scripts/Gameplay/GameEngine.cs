@@ -58,6 +58,11 @@ namespace Tetriblox.Gameplay
         public IRandomProvider RandomProvider { get; }
 
         /// <summary>
+        /// Gets whether the game has ended (block-out or lock-out).
+        /// </summary>
+        public bool IsGameOver => _isGameOver;
+
+        /// <summary>
         /// Fires when the game tick increments.
         /// </summary>
         public event Action<long>? OnTickIncremented;
@@ -159,6 +164,18 @@ namespace Tetriblox.Gameplay
                     _eventBus.Publish(new PieceMovedEvent(ActivePiece.Position));
                 }
             }
+        }
+
+        /// <summary>
+        /// Attempts to move the active piece by the given offset, subject to normal collision
+        /// rules. Used by non-input movement sources (e.g. board modifiers like Wind) that need
+        /// the same collision-checked, event-published move path as player input.
+        /// </summary>
+        /// <returns>True if the move succeeded.</returns>
+        public bool TryMoveActivePiece(Vector2I direction)
+        {
+            if (_isGameOver || ActivePiece == null) return false;
+            return TryMove(direction);
         }
 
         /// <summary>
@@ -417,6 +434,9 @@ namespace Tetriblox.Gameplay
 
             // 5. Spawn next
             SpawnNextPiece();
+
+            // 6. Notify turn-based systems (board entities, triggers, modifiers) that the turn resolved
+            _eventBus.Publish(new TurnFinishedEvent());
         }
 
         private void SaveHistoryState(TetrominoType activeTypeBeforeSpawn)

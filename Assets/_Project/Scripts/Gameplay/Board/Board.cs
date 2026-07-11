@@ -29,6 +29,13 @@ namespace Tetriblox.Gameplay.Board
         public HashSet<Vector2I> CellsToKeep { get; } = new();
 
         /// <summary>
+        /// Switch activation state changes reported by stateless board entities (e.g. SwitchTile) during
+        /// a turn dispatch. Drained and published as events by the owning manager, which holds the event bus
+        /// that board entities themselves don't have access to.
+        /// </summary>
+        public List<(Vector2I Position, bool Active)> PendingSwitchStates { get; } = new();
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="Board"/> class.
         /// </summary>
         /// <param name="config">The grid dimension configuration.</param>

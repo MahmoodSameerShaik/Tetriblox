@@ -32,18 +32,8 @@ namespace Tetriblox.Puzzle.Environment
             if (_windTimer >= _windInterval)
             {
                 _windTimer = 0f;
-                // Alternate direction
                 _pushRight = !_pushRight;
-                Vector2I pushOffset = new Vector2I(_pushRight ? 1 : -1, 0);
-
-                Vector2I targetPos = engine.ActivePiece.Position + pushOffset;
-                // Move piece if it doesn't collide
-                if (!board.CheckCollision(engine.ActivePiece.GetShapeBlocks(), targetPos))
-                {
-                    engine.ActivePiece.Position = targetPos;
-                    // Trigger moved event
-                    engine.EventBus.Publish(new PieceMovedEvent(targetPos));
-                }
+                engine.TryMoveActivePiece(new Vector2I(_pushRight ? 1 : -1, 0));
             }
         }
     }
@@ -105,7 +95,8 @@ namespace Tetriblox.Puzzle.Environment
     }
 
     /// <summary>
-    /// Fog / Dark Mode modifier: hides cells that are far away from the active piece.
+    /// Fog / Dark Mode modifier: presentation-only hazard flag (actual visibility handling lives
+    /// in the Presentation layer, which reads <see cref="EnvironmentManager.IsFogActive"/>).
     /// </summary>
     public class FogModifier : IBoardModifier
     {
@@ -126,7 +117,7 @@ namespace Tetriblox.Puzzle.Environment
         private readonly GameEngine _engine;
         private readonly IEventBus _eventBus;
         private readonly ITetribloxLogger _logger;
-        
+
         private readonly List<IBoardModifier> _activeModifiers = new();
         public bool IsFogActive { get; private set; }
 
@@ -154,7 +145,7 @@ namespace Tetriblox.Puzzle.Environment
 
             foreach (var modStr in modifiers)
             {
-                IBoardModifier? mod = modStr.ToLower() switch
+                IBoardModifier? mod = modStr.ToLowerInvariant() switch
                 {
                     "wind" => new WindModifier(),
                     "gravityshift" => new GravityShiftModifier(),
@@ -197,7 +188,6 @@ namespace Tetriblox.Puzzle.Environment
         {
             if (evt.IsActive)
             {
-                // Toggle modifier dynamically during play
                 bool exists = _activeModifiers.Exists(m => m.ModifierType.Equals(evt.ModifierType, StringComparison.OrdinalIgnoreCase));
                 if (!exists)
                 {

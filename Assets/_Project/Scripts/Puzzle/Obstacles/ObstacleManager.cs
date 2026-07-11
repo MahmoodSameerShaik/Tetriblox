@@ -3,6 +3,7 @@ using Tetriblox.Gameplay;
 using Tetriblox.Gameplay.Board;
 using Tetriblox.Infrastructure.Events;
 using Tetriblox.Infrastructure.Logging;
+using Tetriblox.Puzzle.BoardEntities;
 
 namespace Tetriblox.Puzzle.Obstacles
 {
@@ -15,6 +16,7 @@ namespace Tetriblox.Puzzle.Obstacles
         private readonly Gameplay.Board.Board _board;
         private readonly IEventBus _eventBus;
         private readonly ITetribloxLogger _logger;
+        private int _turnCount;
 
         public ObstacleManager(Gameplay.Board.Board board, IEventBus eventBus, ITetribloxLogger logger)
         {
@@ -24,7 +26,7 @@ namespace Tetriblox.Puzzle.Obstacles
 
             _eventBus.Subscribe<PreLineClearedEvent>(OnPreLineCleared);
             _eventBus.Subscribe<PieceLockedEvent>(OnPieceLocked);
-            _eventBus.Subscribe<Triggers.TurnFinishedEvent>(OnTurnFinished);
+            _eventBus.Subscribe<TurnFinishedEvent>(OnTurnFinished);
         }
 
         /// <summary>
@@ -34,7 +36,7 @@ namespace Tetriblox.Puzzle.Obstacles
         {
             _eventBus.Unsubscribe<PreLineClearedEvent>(OnPreLineCleared);
             _eventBus.Unsubscribe<PieceLockedEvent>(OnPieceLocked);
-            _eventBus.Unsubscribe<Triggers.TurnFinishedEvent>(OnTurnFinished);
+            _eventBus.Unsubscribe<TurnFinishedEvent>(OnTurnFinished);
         }
 
         private void OnPieceLocked(PieceLockedEvent evt)
@@ -60,8 +62,9 @@ namespace Tetriblox.Puzzle.Obstacles
             }
         }
 
-        private void OnTurnFinished(Triggers.TurnFinishedEvent evt)
+        private void OnTurnFinished(TurnFinishedEvent evt)
         {
+            _turnCount++;
             int w = _board.Configuration.Width;
             int h = _board.Configuration.Height;
             List<(Vector2I Pos, string Type)> entities = new();
@@ -86,13 +89,24 @@ namespace Tetriblox.Puzzle.Obstacles
                     BoardEntity? obs = ObstacleRegistry.Get(cell.ObstacleType);
                     if (obs != null)
                     {
-                        obs.OnTurnFinished(_board, entity.Pos, ref cell);
+                        obs.OnTurnFinished(_board, entity.Pos, ref cell, _turnCount);
                         if (_board.GetCell(entity.Pos).ObstacleType == entity.Type)
                         {
                             _board.SetCell(entity.Pos, cell);
                         }
                     }
                 }
+            }
+
+            // Drain switch-state changes reported by SwitchTile (board entities have no direct
+            // event bus access) and publish them for TriggerSystem/etc. to consume.
+            if (_board.PendingSwitchStates.Count > 0)
+            {
+                foreach (var (pos, active) in _board.PendingSwitchStates)
+                {
+                    _eventBus.Publish(new SwitchActivatedEvent(pos, active));
+                }
+                _board.PendingSwitchStates.Clear();
             }
         }
 

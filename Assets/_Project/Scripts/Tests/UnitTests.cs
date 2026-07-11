@@ -11,6 +11,7 @@ using Tetriblox.Gameplay.Pieces;
 using Tetriblox.Gameplay.Random;
 using Tetriblox.Gameplay.Commands;
 using Tetriblox.Puzzle;
+using Tetriblox.Puzzle.BoardEntities;
 using Tetriblox.Puzzle.Levels;
 using Tetriblox.Puzzle.Objectives;
 using Tetriblox.Puzzle.Obstacles;
@@ -510,6 +511,114 @@ namespace Tetriblox.Tests
 
             Assert.IsTrue(changed);
             Assert.AreEqual(7, service.CurrentSaveData.Inventory.Keys);
+        }
+    }
+
+    [TestFixture]
+    public class Sprint9BoardEntityTests
+    {
+        [Test]
+        public void TestTurnFinishedEventFiresOnPieceLock()
+        {
+            var logger = new MockLogger();
+            var eventBus = new MockEventBus();
+            var rnd = new DeterministicRandomProvider();
+            var engine = new GameEngine(rnd, eventBus, logger);
+
+            var config = new BoardConfiguration { Width = 6, Height = 10, HiddenRows = 2, SpawnPosition = new Vector2I(2, 8) };
+            var provider = new LevelSequencePieceProvider(new List<TetrominoType> { TetrominoType.O }, new BagRandomPieceProvider(rnd));
+            engine.StartGame(config, provider, 1);
+
+            engine.ExecuteCommand(new HardDropCommand());
+
+            Assert.IsTrue(eventBus.DispatchedEvents.Exists(e => e is TurnFinishedEvent),
+                "GameEngine.LockPiece should publish TurnFinishedEvent once the turn resolves.");
+        }
+
+        [Test]
+        public void TestObstacleManagerDispatchesIncrementingTurnCount()
+        {
+            var logger = new MockLogger();
+            var eventBus = new MockEventBus();
+            var board = new Board(BoardConfiguration.Default, logger);
+            var manager = new ObstacleManager(board, eventBus, logger);
+
+            // Conveyor at (2,0) firing every 2nd turn, with a plain block resting on top at (2,1)
+            board.SetCell(new Vector2I(2, 0), new CellState { IsOccupied = true, ObstacleType = "ConveyorTile", Direction = "Right", Interval = 2 });
+            board.SetCell(new Vector2I(2, 1), new CellState { IsOccupied = true });
+
+            eventBus.Publish(new TurnFinishedEvent()); // turn 1: interval not met, no move
+            Assert.IsTrue(board.GetCell(new Vector2I(2, 1)).IsOccupied, "Block should not have moved on turn 1.");
+
+            eventBus.Publish(new TurnFinishedEvent()); // turn 2: interval met, block slides right
+            Assert.IsFalse(board.GetCell(new Vector2I(2, 1)).IsOccupied, "Block should have left its resting cell on turn 2.");
+            Assert.IsTrue(board.GetCell(new Vector2I(3, 1)).IsOccupied, "Block should have slid one cell right.");
+        }
+
+        [Test]
+        public void TestConveyorTileMovesRestingBlockInConfiguredDirection()
+        {
+            var logger = new MockLogger();
+            var board = new Board(BoardConfiguration.Default, logger);
+            var conveyor = new ConveyorTile();
+
+            board.SetCell(new Vector2I(2, 0), new CellState { IsOccupied = true, ObstacleType = "ConveyorTile", Direction = "Left", Interval = 1 });
+            board.SetCell(new Vector2I(2, 1), new CellState { IsOccupied = true });
+
+            CellState conveyorCell = board.GetCell(new Vector2I(2, 0));
+            conveyor.OnTurnFinished(board, new Vector2I(2, 0), ref conveyorCell, 1);
+
+            Assert.IsFalse(board.GetCell(new Vector2I(2, 1)).IsOccupied);
+            Assert.IsTrue(board.GetCell(new Vector2I(1, 1)).IsOccupied);
+        }
+
+        [Test]
+        public void TestTntBlockExplodesInRadiusFromItsOwnIntegrityAndChainsIntoOtherTnt()
+        {
+            var logger = new MockLogger();
+            var board = new Board(BoardConfiguration.Default, logger);
+            var tnt = new TntBlock();
+
+            // Primary TNT with Integrity 2 -> radius 2 blast
+            Vector2I origin = new Vector2I(5, 5);
+            board.SetCell(origin, new CellState { IsOccupied = true, ObstacleType = "TntBlock", Integrity = 2 });
+            // A plain block just inside the radius-2 blast
+            board.SetCell(new Vector2I(6, 5), new CellState { IsOccupied = true });
+            // A chained TNT just inside the blast, itself with a neighbor that should also be caught by its own explosion
+            board.SetCell(new Vector2I(7, 5), new CellState { IsOccupied = true, ObstacleType = "TntBlock", Integrity = 1 });
+            board.SetCell(new Vector2I(8, 5), new CellState { IsOccupied = true });
+            // SteelBlock at the edge of the primary blast should survive
+            board.SetCell(new Vector2I(5, 7), new CellState { IsOccupied = true, ObstacleType = "SteelBlock" });
+
+            CellState originCell = board.GetCell(origin);
+            tnt.OnCleared(board, origin, ref originCell);
+
+            Assert.IsFalse(board.GetCell(origin).IsOccupied, "Origin TNT should be cleared.");
+            Assert.IsFalse(board.GetCell(new Vector2I(6, 5)).IsOccupied, "Plain block in radius should be vaporized.");
+            Assert.IsFalse(board.GetCell(new Vector2I(7, 5)).IsOccupied, "Chained TNT should have detonated.");
+            Assert.IsFalse(board.GetCell(new Vector2I(8, 5)).IsOccupied, "Block caught by the chained TNT's own blast should be vaporized.");
+            Assert.IsTrue(board.GetCell(new Vector2I(5, 7)).IsOccupied, "SteelBlock should survive the explosion.");
+            Assert.AreEqual("SteelBlock", board.GetCell(new Vector2I(5, 7)).ObstacleType);
+        }
+
+        [Test]
+        public void TestSwitchTileReportsStateToTriggerSystemViaEventBus()
+        {
+            var logger = new MockLogger();
+            var eventBus = new MockEventBus();
+            var board = new Board(BoardConfiguration.Default, logger);
+            var obstacleManager = new ObstacleManager(board, eventBus, logger);
+            var triggerSystem = new Tetriblox.Puzzle.Triggers.TriggerSystem(board, eventBus, logger);
+
+            board.SetCell(new Vector2I(3, 0), new CellState { IsOccupied = true, ObstacleType = "SwitchTile" });
+            board.SetCell(new Vector2I(3, 1), new CellState { IsOccupied = true }); // plain block resting on the switch
+
+            eventBus.Publish(new TurnFinishedEvent());
+
+            Assert.IsTrue(eventBus.DispatchedEvents.Exists(e => e is SwitchActivatedEvent se && se.Position == new Vector2I(3, 0) && se.IsActive),
+                "SwitchTile should report an active state when a plain block rests on it.");
+
+            triggerSystem.Dispose();
         }
     }
 }

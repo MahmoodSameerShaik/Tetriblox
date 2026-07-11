@@ -627,6 +627,12 @@ namespace Tetriblox.Presentation.Game
                             2 => new Color(0.55f, 0.55f, 0.55f, 0.9f),       // Medium Stone (Cracked)
                             _ => new Color(0.72f, 0.72f, 0.72f, 0.8f)        // Light Stone (Crumbling)
                         },
+                        "PortalTile" => new Color(0.55f, 0.15f, 0.75f, 1f),  // Portal Purple
+                        "ConveyorTile" => new Color(0.85f, 0.55f, 0.10f, 1f), // Conveyor Amber
+                        "SwitchTile" => new Color(0.15f, 0.65f, 0.70f, 1f),  // Switch Teal
+                        "LaserTile" => new Color(0.85f, 0.15f, 0.15f, 1f),   // Laser Red
+                        "CrateBlock" => new Color(0.70f, 0.55f, 0.30f, 1f),  // Crate Tan
+                        "TntBlock" => new Color(0.90f, 0.25f, 0.10f, 1f),    // TNT Orange-Red
                         _ => Color.gray
                     };
                 }
@@ -672,9 +678,15 @@ namespace Tetriblox.Presentation.Game
                             2 => "⁑",
                             _ => "⁂"
                         },
+                        "PortalTile" => "🌀",
+                        "ConveyorTile" => "➡",
+                        "SwitchTile" => "🔘",
+                        "LaserTile" => "⚡",
+                        "CrateBlock" => "📦",
+                        "TntBlock" => "🧨",
                         _ => ""
                     };
-                    
+
                     tm.color = state.ObstacleType switch
                     {
                         "StarBlock" => new Color(1f, 0.9f, 0f),

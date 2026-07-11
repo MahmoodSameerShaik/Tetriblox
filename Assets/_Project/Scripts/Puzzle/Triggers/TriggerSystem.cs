@@ -4,17 +4,13 @@ using Tetriblox.Gameplay;
 using Tetriblox.Gameplay.Board;
 using Tetriblox.Infrastructure.Events;
 using Tetriblox.Infrastructure.Logging;
+using Tetriblox.Puzzle.BoardEntities;
 using Tetriblox.Puzzle.Levels;
 using Tetriblox.Puzzle.Obstacles;
 using UnityEngine;
 
 namespace Tetriblox.Puzzle.Triggers
 {
-    /// <summary>
-    /// Event fired when a turn finishes to trigger turn-end evaluations (conveyors, modifiers, triggers).
-    /// </summary>
-    public class TurnFinishedEvent : IEvent {}
-
     /// <summary>
     /// Event fired when a collectible item is picked up.
     /// </summary>
@@ -52,6 +48,7 @@ namespace Tetriblox.Puzzle.Triggers
             _eventBus.Subscribe<PieceLockedEvent>(OnPieceLocked);
             _eventBus.Subscribe<DestroyObstacleObjectiveEvent>(OnObstacleDestroyed);
             _eventBus.Subscribe<CollectiblePickedEvent>(OnCollectiblePicked);
+            _eventBus.Subscribe<SwitchActivatedEvent>(OnSwitchActivated);
         }
 
         public void Dispose()
@@ -60,7 +57,10 @@ namespace Tetriblox.Puzzle.Triggers
             _eventBus.Unsubscribe<PieceLockedEvent>(OnPieceLocked);
             _eventBus.Unsubscribe<DestroyObstacleObjectiveEvent>(OnObstacleDestroyed);
             _eventBus.Unsubscribe<CollectiblePickedEvent>(OnCollectiblePicked);
+            _eventBus.Unsubscribe<SwitchActivatedEvent>(OnSwitchActivated);
         }
+
+        private void OnSwitchActivated(SwitchActivatedEvent evt) => UpdateSwitchState(evt.Position, evt.IsActive);
 
         public void LoadTriggers(List<LevelTriggerConfig> triggers, int initialBossHp)
         {

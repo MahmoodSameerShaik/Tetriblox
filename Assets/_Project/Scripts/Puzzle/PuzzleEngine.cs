@@ -5,9 +5,11 @@ using Tetriblox.Gameplay.Pieces;
 using Tetriblox.Infrastructure.Events;
 using Tetriblox.Infrastructure.Logging;
 using Tetriblox.Puzzle.Boosters;
+using Tetriblox.Puzzle.Environment;
 using Tetriblox.Puzzle.Levels;
 using Tetriblox.Puzzle.Objectives;
 using Tetriblox.Puzzle.Obstacles;
+using Tetriblox.Puzzle.Triggers;
 
 namespace Tetriblox.Puzzle
 {
@@ -60,6 +62,16 @@ namespace Tetriblox.Puzzle
     }
 
     /// <summary>
+    /// Fires when a trigger requests a presentation-layer animation by name (e.g. "BossRoar",
+    /// "GateOpen"). No subscriber yet - the Presentation phase will consume this.
+    /// </summary>
+    public class PlayAnimationRequestedEvent : IEvent
+    {
+        public string AnimationName { get; }
+        public PlayAnimationRequestedEvent(string animationName) => AnimationName = animationName;
+    }
+
+    /// <summary>
     /// Orchestrator for the Puzzle layer. Integrates grid simulation with level objectives,
     /// obstacle managers, and victory/failure handlers.
     /// </summary>
@@ -73,6 +85,8 @@ namespace Tetriblox.Puzzle
         public ObstacleManager Obstacles { get; }
         public VictoryManager Victory { get; }
         public FailureManager Failure { get; }
+        public TriggerSystem Triggers { get; }
+        public EnvironmentManager Environment { get; }
 
         public LevelDefinition? CurrentLevel { get; private set; }
         public bool IsLevelActive { get; private set; } = false;
@@ -88,6 +102,13 @@ namespace Tetriblox.Puzzle
             Obstacles = new ObstacleManager(gameEngine.Board, eventBus, logger);
             Victory = new VictoryManager(eventBus, logger);
             Failure = new FailureManager(eventBus, logger);
+            Triggers = new TriggerSystem(gameEngine.Board, eventBus, logger);
+            Environment = new EnvironmentManager(gameEngine.Board, gameEngine, eventBus, logger);
+
+            // Wire trigger action delegates to real board mutations
+            Triggers.OnSpawnEntityRequired = (type, pos, data) => SpawnEntityAt(pos, type, data);
+            Triggers.OnRemoveEntityRequired = (type, pos) => _gameEngine.Board.SetCell(pos, CellState.Empty);
+            Triggers.OnPlayAnimationRequired = animName => _eventBus.Publish(new PlayAnimationRequestedEvent(animName));
 
             // Bind success criteria
             Objectives.OnObjectivesFulfilling += OnObjectivesCleared;
@@ -104,6 +125,8 @@ namespace Tetriblox.Puzzle
             Objectives.OnObjectivesFulfilling -= OnObjectivesCleared;
             Objectives.Dispose();
             Obstacles.Dispose();
+            Triggers.Dispose();
+            Environment.Dispose();
             _eventBus.Unsubscribe<FailureEvent>(OnEngineFailure);
         }
 
@@ -124,6 +147,34 @@ namespace Tetriblox.Puzzle
 
             // Load Level objectives
             Objectives.LoadObjectives(level.Objectives);
+
+            // Load triggers and environmental modifiers
+            Triggers.LoadTriggers(level.Triggers, level.Boss?.MaxHp ?? 0);
+            Environment.LoadModifiers(level.EnvironmentModifiers);
+        }
+
+        /// <summary>
+        /// Spawns a board entity at runtime (e.g. from a trigger's SpawnObstacle action), building
+        /// a CellState from the registered entity type and the level-authored block metadata.
+        /// </summary>
+        private void SpawnEntityAt(Vector2I pos, string type, InitialBlockData data)
+        {
+            if (!_gameEngine.Board.IsWithinBounds(pos)) return;
+            if (ObstacleRegistry.Get(type) == null) return; // Unknown entity type
+
+            CellState cell = new()
+            {
+                IsOccupied = true,
+                ObstacleType = type,
+                Integrity = data.Integrity,
+                VisualThemeIndex = 99,
+                Direction = string.IsNullOrEmpty(data.Direction) ? null : data.Direction,
+                Speed = data.Speed,
+                Interval = data.Interval,
+                Group = string.IsNullOrEmpty(data.Group) ? null : data.Group,
+                Mode = string.IsNullOrEmpty(data.Mode) ? null : data.Mode
+            };
+            _gameEngine.Board.SetCell(pos, cell);
         }
 
         private void PopulateInitialBoard(LevelDefinition level)
@@ -140,7 +191,12 @@ namespace Tetriblox.Puzzle
                         IsOccupied = true,
                         ObstacleType = string.IsNullOrEmpty(block.Type) ? null : block.Type,
                         Integrity = block.Integrity,
-                        VisualThemeIndex = 99 // Special coloring index for layout stubs
+                        VisualThemeIndex = 99, // Special coloring index for layout stubs
+                        Direction = string.IsNullOrEmpty(block.Direction) ? null : block.Direction,
+                        Speed = block.Speed,
+                        Interval = block.Interval,
+                        Group = string.IsNullOrEmpty(block.Group) ? null : block.Group,
+                        Mode = string.IsNullOrEmpty(block.Mode) ? null : block.Mode
                     };
                     _gameEngine.Board.SetCell(pos, obstacleCell);
                 }

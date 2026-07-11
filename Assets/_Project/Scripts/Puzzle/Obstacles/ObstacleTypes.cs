@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Tetriblox.Gameplay;
 using Tetriblox.Gameplay.Board;
+using Tetriblox.Puzzle.BoardEntities;
 
 namespace Tetriblox.Puzzle.Obstacles
 {
@@ -209,10 +210,15 @@ namespace Tetriblox.Puzzle.Obstacles
             ["BombBlock"] = new BombBlock(),
             ["WoodBlock"] = new WoodBlock(),
             ["StoneBlock"] = new StoneBlock(),
-            ["KeyBlock"] = new KeyBlock()
+            ["KeyBlock"] = new KeyBlock(),
 
-            // Sprint 9 Advanced Entities (PortalTile, ConveyorTile, SwitchTile, LaserTile,
-            // CrateBlock, TntBlock) are deferred until Sprint 9 - see Sprint9Entities.cs.txt
+            // Sprint 9 Advanced Entities
+            ["PortalTile"] = new PortalTile(),
+            ["ConveyorTile"] = new ConveyorTile(),
+            ["SwitchTile"] = new SwitchTile(),
+            ["LaserTile"] = new LaserTile(),
+            ["CrateBlock"] = new CrateBlock(),
+            ["TntBlock"] = new TntBlock()
         };
 
         /// <summary>

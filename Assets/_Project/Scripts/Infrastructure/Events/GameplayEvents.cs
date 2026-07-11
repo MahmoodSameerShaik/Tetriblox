@@ -86,4 +86,10 @@ namespace Tetriblox.Infrastructure.Events
     public class SaveHistoryEvent : IEvent
     {
     }
+
+    /// <summary>Fires when a turn (piece lock + line clear resolution) finishes, for turn-based
+    /// board entity and trigger evaluation (conveyors, lasers, switches, triggers).</summary>
+    public class TurnFinishedEvent : IEvent
+    {
+    }
 }
