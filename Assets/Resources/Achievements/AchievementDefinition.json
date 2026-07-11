@@ -1,0 +1,39 @@
+{
+  "Achievements": [
+    {
+      "Id": "Clear_10_Lines",
+      "Title": "Line Clearer Apprentice",
+      "Description": "Clear a total of 10 lines.",
+      "StatName": "TotalLinesCleared",
+      "TargetValue": 10
+    },
+    {
+      "Id": "Clear_100_Lines",
+      "Title": "Line Clearer Expert",
+      "Description": "Clear a total of 100 lines.",
+      "StatName": "TotalLinesCleared",
+      "TargetValue": 100
+    },
+    {
+      "Id": "First_Win",
+      "Title": "First Victory",
+      "Description": "Win your first level.",
+      "StatName": "TotalLevelsWon",
+      "TargetValue": 1
+    },
+    {
+      "Id": "Destroy_20_Obstacles",
+      "Title": "Obstacle Crusher",
+      "Description": "Destroy 20 obstacles.",
+      "StatName": "TotalObstaclesDestroyed",
+      "TargetValue": 20
+    },
+    {
+      "Id": "Place_500_Blocks",
+      "Title": "Master Builder",
+      "Description": "Lock 500 blocks onto the board.",
+      "StatName": "TotalBlocksPlaced",
+      "TargetValue": 500
+    }
+  ]
+}

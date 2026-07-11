@@ -245,7 +245,7 @@ namespace Tetriblox.Tests
             Assert.AreEqual(new Vector2I(2, 8), engine.ActivePiece.Position);
 
             // Record movements
-            var recorder = new ReplayRecorder(logger);
+            var recorder = new Tetriblox.Gameplay.Commands.ReplayRecorder(logger);
             recorder.StartRecording();
 
             var moveLeft = new MoveLeftCommand();
@@ -345,6 +345,171 @@ namespace Tetriblox.Tests
             eventBus.Publish(new LineClearedEvent(new List<int> { 2 }));
             Assert.IsTrue(manager.AreAllObjectivesCompleted());
             Assert.AreEqual(3, manager.ActiveObjectives[0].CurrentValue);
+        }
+    }
+
+    [TestFixture]
+    public class UndoAndHintTests
+    {
+        [Test]
+        public void TestEngineUndoRestoreState()
+        {
+            var logger = new MockLogger();
+            var eventBus = new MockEventBus();
+            var rnd = new DeterministicRandomProvider();
+
+            var engine = new GameEngine(rnd, eventBus, logger);
+            var config = new BoardConfiguration { Width = 6, Height = 10, HiddenRows = 2, SpawnPosition = new Vector2I(2, 8) };
+            var provider = new LevelSequencePieceProvider(new List<TetrominoType> { TetrominoType.O, TetrominoType.I }, new BagRandomPieceProvider(rnd));
+
+            engine.StartGame(config, provider, 777);
+
+            Assert.AreEqual(TetrominoType.O, engine.ActivePiece!.Type);
+
+            // Lock the piece
+            engine.ExecuteCommand(new HardDropCommand());
+
+            Assert.AreEqual(TetrominoType.I, engine.ActivePiece!.Type);
+            Assert.IsTrue(engine.Board.GetCell(new Vector2I(2, 0)).IsOccupied);
+
+            // Call Undo
+            bool undoSuccess = engine.Undo();
+            Assert.IsTrue(undoSuccess);
+
+            // Reverted
+            Assert.AreEqual(TetrominoType.O, engine.ActivePiece!.Type);
+            Assert.IsFalse(engine.Board.GetCell(new Vector2I(2, 0)).IsOccupied);
+        }
+
+        [Test]
+        public void TestGetHintEvaluation()
+        {
+            var logger = new MockLogger();
+            var eventBus = new MockEventBus();
+            var rnd = new DeterministicRandomProvider();
+
+            var engine = new GameEngine(rnd, eventBus, logger);
+            var config = new BoardConfiguration { Width = 6, Height = 10, HiddenRows = 2, SpawnPosition = new Vector2I(2, 8) };
+            var provider = new LevelSequencePieceProvider(new List<TetrominoType> { TetrominoType.I }, new BagRandomPieceProvider(rnd));
+
+            engine.StartGame(config, provider, 123);
+
+            bool hasHint = engine.GetHint(out int bestX, out RotationState bestRot);
+            Assert.IsTrue(hasHint);
+            Assert.IsTrue(bestX >= -2 && bestX <= 6);
+        }
+    }
+
+    [TestFixture]
+    public class StarEvaluatorTests
+    {
+        [Test]
+        public void TestEvaluateStarRatings()
+        {
+            var level = new LevelDefinition
+            {
+                Id = "test_level",
+                Metadata = new LevelMetadata
+                {
+                    Star1Threshold = 500,
+                    Star2Threshold = 1000,
+                    Star3Threshold = 1500
+                }
+            };
+
+            // 3 Stars
+            int stars3 = StarEvaluator.Evaluate(level, 1600, 10, 50f, 0, 0);
+            Assert.AreEqual(3, stars3);
+
+            // 2 Stars
+            int stars2 = StarEvaluator.Evaluate(level, 1100, 15, 60f, 1, 1);
+            Assert.AreEqual(2, stars2);
+
+            // 1 Star
+            int stars1 = StarEvaluator.Evaluate(level, 400, 30, 200f, 3, 3);
+            Assert.AreEqual(1, stars1);
+        }
+    }
+
+    [TestFixture]
+    public class OfflineLevelValidatorTests
+    {
+        [Test]
+        public void TestLevelValidatorReachableSolvability()
+        {
+            var validator = new Tetriblox.LevelValidation.Validation.LevelValidator();
+
+            string validJson = @"{
+                ""Id"": ""level_001"",
+                ""Version"": 1,
+                ""Metadata"": {
+                    ""Name"": ""Stage 1"",
+                    ""Star1Threshold"": 500,
+                    ""Star2Threshold"": 1000,
+                    ""Star3Threshold"": 1500
+                },
+                ""BoardConfig"": {
+                    ""Width"": 10,
+                    ""Height"": 20,
+                    ""HiddenRows"": 20,
+                    ""SpawnPosition"": {""X"": 4, ""Y"": 20}
+                },
+                ""PieceSequence"": [""I"", ""O""],
+                ""InitialBoard"": [
+                    {""X"": 3, ""Y"": 0, ""Type"": ""StarBlock"", ""Integrity"": 1}
+                ],
+                ""Objectives"": [
+                    {""Type"": ""CollectStars"", ""TargetValue"": 1, ""TargetItem"": """"}
+                ]
+            }";
+
+            bool isValid = validator.ValidateLevel(validJson, out string errMsg);
+            Assert.IsTrue(isValid, $"Should be valid: {errMsg}");
+
+            string invalidJson = @"{
+                ""Id"": ""level_002"",
+                ""Version"": 1,
+                ""Metadata"": {
+                    ""Name"": ""Stage 2"",
+                    ""Star1Threshold"": 500,
+                    ""Star2Threshold"": 1000,
+                    ""Star3Threshold"": 1500
+                },
+                ""BoardConfig"": {
+                    ""Width"": 10,
+                    ""Height"": 20,
+                    ""HiddenRows"": 20,
+                    ""SpawnPosition"": {""X"": 4, ""Y"": 20}
+                },
+                ""PieceSequence"": [],
+                ""InitialBoard"": [],
+                ""Objectives"": [
+                    {""Type"": ""CollectStars"", ""TargetValue"": 5, ""TargetItem"": """"}
+                ]
+            }";
+
+            bool isInvalid = validator.ValidateLevel(invalidJson, out string err);
+            Assert.IsFalse(isInvalid);
+            Assert.IsTrue(err.Contains("exceeds total StarBlocks"));
+        }
+    }
+
+    [TestFixture]
+    public class KeyRegenerationTests
+    {
+        [Test]
+        public void TestKeysAccumulateOverTime()
+        {
+            var logger = new MockLogger();
+            var service = new SaveService(logger);
+
+            service.CurrentSaveData.Inventory.Keys = 5;
+            service.CurrentSaveData.Progress.LastKeyRegenTime = DateTime.UtcNow.AddMinutes(-31).ToString("o");
+
+            bool changed = service.UpdateKeyRegeneration();
+
+            Assert.IsTrue(changed);
+            Assert.AreEqual(7, service.CurrentSaveData.Inventory.Keys);
         }
     }
 }

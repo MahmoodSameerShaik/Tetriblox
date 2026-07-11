@@ -1,0 +1,17 @@
+{
+  "WorldId": "world_2",
+  "WorldName": "Crystal Caverns",
+  "Description": "Descend into the glowing underground mines.",
+  "ThemeId": "Crystal",
+  "UnlockRequirement": "world_1",
+  "BossLevelId": "level_2_25",
+  "LevelIds": [
+    "level_2_01", "level_2_02", "level_2_03", "level_2_04", "level_2_05",
+    "level_2_06", "level_2_07", "level_2_08", "level_2_09", "level_2_10",
+    "level_2_11", "level_2_12", "level_2_13", "level_2_14", "level_2_15",
+    "level_2_16", "level_2_17", "level_2_18", "level_2_19", "level_2_20",
+    "level_2_21", "level_2_22", "level_2_23", "level_2_24", "level_2_25"
+  ],
+  "RewardCoins": 200,
+  "RewardGems": 20
+}

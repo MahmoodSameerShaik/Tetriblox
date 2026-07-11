@@ -18,6 +18,23 @@ namespace Tetriblox.Services
         public void StopMusic() => _logger.Log(LogSeverity.Verbose, "Stop Music", "AUDIO");
         public void SetSFXVolume(float volume) => _logger.Log(LogSeverity.Verbose, $"Set SFX Volume: {volume}", "AUDIO");
         public void SetMusicVolume(float volume) => _logger.Log(LogSeverity.Verbose, $"Set Music Volume: {volume}", "AUDIO");
+
+        public void PlayButton() => PlaySFX("sfx_ui_button");
+        public void PlayDrop() => PlaySFX("sfx_game_drop");
+        public void PlayRotate() => PlaySFX("sfx_game_rotate");
+        public void PlayHold() => PlaySFX("sfx_game_hold");
+        public void PlayClear() => PlaySFX("sfx_game_clear");
+        public void PlayCombo() => PlaySFX("sfx_game_combo");
+        public void PlayVictory() => PlaySFX("sfx_game_victory");
+        public void PlayFailure() => PlaySFX("sfx_game_failure");
+        public void PlayMenu() => PlaySFX("sfx_ui_menu");
+
+        // Sprint 4 extensions
+        public void PlayPopupOpen() => PlaySFX("sfx_ui_popup_open");
+        public void PlayPopupClose() => PlaySFX("sfx_ui_popup_close");
+        public void PlayNodeUnlock() => PlaySFX("sfx_map_unlock");
+        public void PlayStarEarned() => PlaySFX("sfx_game_star");
+        public void PlayLineClear() => PlaySFX("sfx_game_lineclear");
     }
 
     /// <summary>
@@ -33,6 +50,9 @@ namespace Tetriblox.Services
         public void VibrateLight() { if (_enabled) _logger.Log(LogSeverity.Verbose, "Haptic: Light Vibration", "HAPTICS"); }
         public void VibrateMedium() { if (_enabled) _logger.Log(LogSeverity.Verbose, "Haptic: Medium Vibration", "HAPTICS"); }
         public void VibrateHeavy() { if (_enabled) _logger.Log(LogSeverity.Verbose, "Haptic: Heavy Vibration", "HAPTICS"); }
+        public void VibrateSuccess() { if (_enabled) _logger.Log(LogSeverity.Verbose, "Haptic: Success", "HAPTICS"); }
+        public void VibrateFailure() { if (_enabled) _logger.Log(LogSeverity.Verbose, "Haptic: Failure", "HAPTICS"); }
+        public void VibrateSelection() { if (_enabled) _logger.Log(LogSeverity.Verbose, "Haptic: Selection", "HAPTICS"); }
         public void SetEnabled(bool enabled) => _enabled = enabled;
     }
 

@@ -21,6 +21,12 @@ namespace Tetriblox.Services.Save
         void Load();
 
         /// <summary>
+        /// Updates the key regeneration timer and adds keys if intervals have elapsed.
+        /// Returns true if key counts were changed.
+        /// </summary>
+        bool UpdateKeyRegeneration();
+
+        /// <summary>
         /// Deletes the current save data and resets player stats to defaults.
         /// </summary>
         void DeleteSave();

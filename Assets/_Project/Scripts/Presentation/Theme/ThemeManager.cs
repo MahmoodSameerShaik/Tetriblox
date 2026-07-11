@@ -1,9 +1,24 @@
 using System;
+using UnityEngine;
 using Tetriblox.Infrastructure.Logging;
 using Tetriblox.Services;
 
 namespace Tetriblox.Presentation.Theme
 {
+    /// <summary>
+    /// Supported thematic skins across worlds.
+    /// </summary>
+    public enum ThemeType
+    {
+        Default,
+        Forest,
+        Candy,
+        Ice,
+        Temple,
+        Volcano,
+        Space
+    }
+
     /// <summary>
     /// Governs visual theme loading and provides layout data to visual presenters.
     /// Gameplay logic has no awareness of active themes.
@@ -13,6 +28,24 @@ namespace Tetriblox.Presentation.Theme
         private readonly IAssetProvider _assetProvider;
         private readonly ITetribloxLogger _logger;
         private ThemeData? _activeTheme;
+
+        public ThemeDefinition LoadThemeDefinition(string themeId)
+        {
+            TextAsset asset = Resources.Load<TextAsset>($"Themes/{themeId}");
+            if (asset != null)
+            {
+                try
+                {
+                    ThemeDefinition def = JsonUtility.FromJson<ThemeDefinition>(asset.text);
+                    if (def != null) return def;
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogException(ex, $"Failed to parse ThemeDefinition: {themeId}", "THEME_MANAGER");
+                }
+            }
+            return new ThemeDefinition { ThemeId = themeId };
+        }
 
         /// <summary>
         /// Gets the active visual theme configuration.
@@ -32,6 +65,8 @@ namespace Tetriblox.Presentation.Theme
             _assetProvider = assetProvider;
             _logger = logger;
         }
+
+        public void ApplyTheme(ThemeType type) => ApplyTheme(type.ToString());
 
         /// <summary>
         /// Requests a theme swap, loading assets via the asset service.
@@ -56,7 +91,7 @@ namespace Tetriblox.Presentation.Theme
 
                 // Fallback dummy theme if load failed to prevent crashes
                 _activeTheme = UnityEngine.ScriptableObject.CreateInstance<ThemeData>();
-                _activeTheme.ThemeId = "Fallback";
+                _activeTheme.ThemeId = themeId;
                 OnThemeChanged?.Invoke(_activeTheme);
             });
         }

@@ -1,0 +1,36 @@
+{
+  "Missions": [
+    {
+      "MissionId": "mission_lines_20",
+      "Description": "Clear 20 lines total",
+      "MissionType": "ClearLines",
+      "TargetValue": 20,
+      "RewardXp": 50,
+      "RewardCoins": 200
+    },
+    {
+      "MissionId": "mission_levels_3",
+      "Description": "Complete 3 levels successfully",
+      "MissionType": "PlayLevels",
+      "TargetValue": 3,
+      "RewardXp": 80,
+      "RewardCoins": 350
+    },
+    {
+      "MissionId": "mission_hammer_2",
+      "Description": "Use Hammer booster 2 times",
+      "MissionType": "UseBooster",
+      "TargetValue": 2,
+      "RewardXp": 40,
+      "RewardCoins": 150
+    },
+    {
+      "MissionId": "mission_perfect_1",
+      "Description": "Get 1 Perfect Win (no boosters used)",
+      "MissionType": "PerfectWin",
+      "TargetValue": 1,
+      "RewardXp": 120,
+      "RewardCoins": 500
+    }
+  ]
+}

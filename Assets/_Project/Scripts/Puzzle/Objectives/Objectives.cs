@@ -1,4 +1,5 @@
 using System;
+using Tetriblox.Gameplay.Pieces;
 
 namespace Tetriblox.Puzzle.Objectives
 {
@@ -34,6 +35,17 @@ namespace Tetriblox.Puzzle.Objectives
         {
             if (IsCompleted) return;
             CurrentValue = Math.Min(CurrentValue + amount, TargetValue);
+            OnProgressChanged?.Invoke(this);
+        }
+
+        public void NotifyProgressChanged()
+        {
+            OnProgressChanged?.Invoke(this);
+        }
+
+        public void RestoreProgress(int value)
+        {
+            CurrentValue = Math.Min(value, TargetValue);
             OnProgressChanged?.Invoke(this);
         }
     }
@@ -85,6 +97,56 @@ namespace Tetriblox.Puzzle.Objectives
             {
                 CurrentValue = TargetValue;
                 IncrementProgress(0); // Trigger notification
+            }
+        }
+    }
+
+    /// <summary>Objective: Collect specific tetromino block colors (e.g., "blue").</summary>
+    public class CollectColorObjective : Objective
+    {
+        public override string ObjectiveType => "CollectColor";
+
+        public void HandleBlocksCleared(TetrominoType pieceType, int count)
+        {
+            if (IsTargetMatch(pieceType))
+            {
+                IncrementProgress(count);
+            }
+        }
+
+        private bool IsTargetMatch(TetrominoType type)
+        {
+            string targetLower = TargetItem.ToLowerInvariant();
+            return type switch
+            {
+                TetrominoType.I => targetLower == "blue" || targetLower == "cyan" || targetLower == "lightblue",
+                TetrominoType.J => targetLower == "blue" || targetLower == "darkblue" || targetLower == "vibrantblue",
+                TetrominoType.O => targetLower == "yellow",
+                TetrominoType.T => targetLower == "pink" || targetLower == "purple" || targetLower == "magenta",
+                TetrominoType.S => targetLower == "green",
+                TetrominoType.Z => targetLower == "red",
+                TetrominoType.L => targetLower == "orange",
+                _ => false
+            };
+        }
+    }
+
+    /// <summary>Objective: Reach a target numerical score threshold.</summary>
+    public class ReachScoreObjective : Objective
+    {
+        public override string ObjectiveType => "ReachScore";
+
+        public void HandleScoreChanged(int currentScore)
+        {
+            if (currentScore >= TargetValue)
+            {
+                CurrentValue = TargetValue;
+                NotifyProgressChanged();
+            }
+            else
+            {
+                CurrentValue = currentScore;
+                NotifyProgressChanged();
             }
         }
     }

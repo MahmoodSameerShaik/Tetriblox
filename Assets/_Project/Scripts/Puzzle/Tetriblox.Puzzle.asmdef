@@ -3,7 +3,8 @@
   "rootNamespace": "Tetriblox.Puzzle",
   "references": [
     "Tetriblox.Infrastructure",
-    "Tetriblox.Gameplay"
+    "Tetriblox.Gameplay",
+    "Tetriblox.Services"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

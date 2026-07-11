@@ -1,0 +1,17 @@
+{
+  "WorldId": "world_3",
+  "WorldName": "Ancient Ruins",
+  "Description": "Decipher puzzle secrets of lost civilizations.",
+  "ThemeId": "Ruins",
+  "UnlockRequirement": "world_2",
+  "BossLevelId": "level_3_25",
+  "LevelIds": [
+    "level_3_01", "level_3_02", "level_3_03", "level_3_04", "level_3_05",
+    "level_3_06", "level_3_07", "level_3_08", "level_3_09", "level_3_10",
+    "level_3_11", "level_3_12", "level_3_13", "level_3_14", "level_3_15",
+    "level_3_16", "level_3_17", "level_3_18", "level_3_19", "level_3_20",
+    "level_3_21", "level_3_22", "level_3_23", "level_3_24", "level_3_25"
+  ],
+  "RewardCoins": 350,
+  "RewardGems": 30
+}

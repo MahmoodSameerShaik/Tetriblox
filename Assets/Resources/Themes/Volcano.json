@@ -1,0 +1,12 @@
+{
+  "ThemeId": "Volcano",
+  "BackgroundSpritePath": "Textures/Backgrounds/Volcano",
+  "AmbientParticlePreset": "Embers",
+  "HudColorHex": "#D9381E",
+  "MapColorHex": "#A62B17",
+  "NodeStyle": "volcano",
+  "BoardAccentColorHex": "#590D00",
+  "VictoryThemeMusicId": "victory_forest",
+  "FailureThemeMusicId": "failure_forest",
+  "MusicId": "music_volcano"
+}

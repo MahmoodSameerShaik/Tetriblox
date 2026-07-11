@@ -1,0 +1,76 @@
+{
+  "BoosterPrices": [
+    { "BoosterId": "Undo", "CoinCost": 100, "GemCost": 1 },
+    { "BoosterId": "Hammer", "CoinCost": 200, "GemCost": 2 },
+    { "BoosterId": "Bomb", "CoinCost": 300, "GemCost": 3 },
+    { "BoosterId": "Shuffle", "CoinCost": 150, "GemCost": 1 },
+    { "BoosterId": "Freeze", "CoinCost": 250, "GemCost": 2 },
+    { "BoosterId": "Hint", "CoinCost": 120, "GemCost": 1 }
+  ],
+  "CoinBundles": [
+    { "BundleId": "coins_small", "CoinsAmount": 1000, "GemCost": 10, "DisplayName": "Pouch of Coins" },
+    { "BundleId": "coins_medium", "CoinsAmount": 5000, "GemCost": 45, "DisplayName": "Bag of Coins" },
+    { "BundleId": "coins_large", "CoinsAmount": 15000, "GemCost": 120, "DisplayName": "Chest of Coins" }
+  ],
+  "GemBundles": [
+    { "BundleId": "gems_small", "GemsAmount": 50, "PriceUSD": 0.99, "DisplayName": "Handful of Diamonds" },
+    { "BundleId": "gems_medium", "GemsAmount": 250, "PriceUSD": 4.99, "DisplayName": "Box of Diamonds" },
+    { "BundleId": "gems_large", "GemsAmount": 600, "PriceUSD": 9.99, "DisplayName": "Vault of Diamonds" }
+  ],
+  "ChestDrops": [
+    {
+      "ChestType": "Bronze",
+      "MinCoins": 100,
+      "MaxCoins": 300,
+      "MinGems": 1,
+      "MaxGems": 3,
+      "BoosterChances": [
+        { "BoosterId": "Undo", "Chance": 0.3 }
+      ]
+    },
+    {
+      "ChestType": "Silver",
+      "MinCoins": 300,
+      "MaxCoins": 700,
+      "MinGems": 3,
+      "MaxGems": 8,
+      "BoosterChances": [
+        { "BoosterId": "Undo", "Chance": 0.5 },
+        { "BoosterId": "Hammer", "Chance": 0.3 }
+      ]
+    },
+    {
+      "ChestType": "Gold",
+      "MinCoins": 700,
+      "MaxCoins": 1500,
+      "MinGems": 8,
+      "MaxGems": 20,
+      "BoosterChances": [
+        { "BoosterId": "Bomb", "Chance": 0.4 },
+        { "BoosterId": "Shuffle", "Chance": 0.4 },
+        { "BoosterId": "Freeze", "Chance": 0.3 }
+      ]
+    },
+    {
+      "ChestType": "Legendary",
+      "MinCoins": 1500,
+      "MaxCoins": 4000,
+      "MinGems": 20,
+      "MaxGems": 60,
+      "BoosterChances": [
+        { "BoosterId": "Hammer", "Chance": 1.0 },
+        { "BoosterId": "Bomb", "Chance": 1.0 },
+        { "BoosterId": "Undo", "Chance": 1.0 }
+      ]
+    }
+  ],
+  "DailyRewards": [
+    { "Day": 1, "RewardType": "Coins", "RewardId": "", "Amount": 150 },
+    { "Day": 2, "RewardType": "Booster", "RewardId": "Undo", "Amount": 1 },
+    { "Day": 3, "RewardType": "Coins", "RewardId": "", "Amount": 300 },
+    { "Day": 4, "RewardType": "Booster", "RewardId": "Bomb", "Amount": 1 },
+    { "Day": 5, "RewardType": "Gems", "RewardId": "", "Amount": 10 },
+    { "Day": 6, "RewardType": "Booster", "RewardId": "Hammer", "Amount": 1 },
+    { "Day": 7, "RewardType": "Chest", "RewardId": "Legendary", "Amount": 1 }
+  ]
+}

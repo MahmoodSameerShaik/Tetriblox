@@ -30,6 +30,7 @@ namespace Tetriblox.Gameplay
         private bool _isLockDelayActive = false;
         private bool _isGameOver = false;
         private long _tickCounter = 0;
+        private readonly Stack<HistoryState> _history = new();
 
         /// <summary>
         /// Gets the active game board grid.
@@ -96,12 +97,13 @@ namespace Tetriblox.Gameplay
             _logger.Log(LogSeverity.Info, $"Starting Game Engine with Seed: {seed}", "ENGINE");
             RandomProvider.SetSeed(seed);
             
-            Board = new Board.Board(boardConfig, _logger);
+            Board.Resize(boardConfig);
             PieceProvider = provider;
             PieceProvider.Reset();
             HoldManager.Reset();
 
             _isGameOver = false;
+            _history.Clear();
             _tickCounter = 0;
             _fallTimer = 0f;
             _lockDelayTimer = 0f;
@@ -279,6 +281,8 @@ namespace Tetriblox.Gameplay
         {
             if (ActivePiece == null || PieceProvider == null) return false;
 
+            SaveHistoryState(ActivePiece.Type);
+
             TetrominoType currentType = ActivePiece.Type;
             if (HoldManager.TrySwap(currentType, out TetrominoType? previousHeld))
             {
@@ -359,6 +363,8 @@ namespace Tetriblox.Gameplay
         {
             if (ActivePiece == null) return;
 
+            SaveHistoryState(ActivePiece.Type);
+
             Vector2I[] absoluteBlocks = ActivePiece.GetBoardBlocks();
             int visualThemeIndex = (int)ActivePiece.Type + 1; // 1-indexed theme coloring
 
@@ -376,7 +382,7 @@ namespace Tetriblox.Gameplay
                 Board.SetCell(block, lockedCell);
             }
 
-            _eventBus.Publish(new PieceLockedEvent(ActivePiece.Type, ActivePiece.Position));
+            _eventBus.Publish(new PieceLockedEvent(ActivePiece.Type, ActivePiece.Position, absoluteBlocks));
 
             // 2. Perform line clears
             List<int> fullRows = Board.GetFullRows();
@@ -411,6 +417,268 @@ namespace Tetriblox.Gameplay
 
             // 5. Spawn next
             SpawnNextPiece();
+        }
+
+        private void SaveHistoryState(TetrominoType activeTypeBeforeSpawn)
+        {
+            int w = Board.Configuration.Width;
+            int h = Board.Configuration.TotalHeight;
+            CellState[,] gridCopy = new CellState[w, h];
+            for (int x = 0; x < w; x++)
+            {
+                for (int y = 0; y < h; y++)
+                {
+                    gridCopy[x, y] = Board.GetCell(new Vector2I(x, y));
+                }
+            }
+
+            // Cap the history stack size to prevent memory leakages
+            if (_history.Count >= 20)
+            {
+                var temp = new List<HistoryState>(_history);
+                temp.Reverse();
+                temp.RemoveAt(0);
+                _history.Clear();
+                for (int idx = 0; idx < temp.Count; idx++)
+                {
+                    _history.Push(temp[idx]);
+                }
+            }
+
+            List<TetrominoType> queueCopy = new List<TetrominoType>();
+            if (PieceProvider is BagRandomPieceProvider bag)
+            {
+                queueCopy.AddRange(bag.QueueCopy);
+            }
+
+            _history.Push(new HistoryState
+            {
+                GridCopy = gridCopy,
+                HeldPiece = HoldManager.HeldPiece,
+                CanSwap = HoldManager.CanSwap,
+                HasActivePiece = ActivePiece != null,
+                ActivePieceType = ActivePiece != null ? ActivePiece.Type : activeTypeBeforeSpawn,
+                ActivePiecePosition = ActivePiece != null ? ActivePiece.Position : Vector2I.Zero,
+                ActivePieceRotation = ActivePiece != null ? ActivePiece.Rotation : RotationState.Spawn,
+                PieceQueue = queueCopy,
+                FallTimer = _fallTimer,
+                LockDelayTimer = _lockDelayTimer
+            });
+
+            // Trigger event-driven history save inside GameController
+            _eventBus.Publish(new SaveHistoryEvent());
+        }
+
+        public bool Undo()
+        {
+            if (_history.Count == 0 || _isGameOver) return false;
+
+            HistoryState state = _history.Pop();
+
+            // 1. Restore Board Cells
+            int w = Board.Configuration.Width;
+            int h = Board.Configuration.TotalHeight;
+            for (int x = 0; x < w; x++)
+            {
+                for (int y = 0; y < h; y++)
+                {
+                    Board.SetCell(new Vector2I(x, y), state.GridCopy[x, y]);
+                }
+            }
+
+            // 2. Restore Hold Manager
+            HoldManager.RestoreState(state.HeldPiece, state.CanSwap);
+
+            // 3. Restore Piece Queue
+            if (PieceProvider is BagRandomPieceProvider bag)
+            {
+                bag.RestoreQueue(state.PieceQueue);
+            }
+
+            // 4. Restore Timers
+            _fallTimer = state.FallTimer;
+            _lockDelayTimer = state.LockDelayTimer;
+
+            // 5. Restore Active Piece
+            if (state.HasActivePiece)
+            {
+                SpawnPiece(state.ActivePieceType);
+                if (ActivePiece != null)
+                {
+                    ActivePiece.Move(state.ActivePiecePosition - ActivePiece.Position);
+                    ActivePiece.SetRotation(state.ActivePieceRotation);
+                }
+            }
+            else
+            {
+                ActivePiece = null;
+            }
+
+            _logger.Log(LogSeverity.Info, $"Undo executed. Re-spawned piece {state.ActivePieceType}", "ENGINE");
+            return true;
+        }
+
+        public bool GetHint(out int bestX, out RotationState bestRot)
+        {
+            bestX = 0;
+            bestRot = RotationState.Spawn;
+            if (ActivePiece == null || _isGameOver) return false;
+
+            double bestScore = double.NegativeInfinity;
+
+            foreach (RotationState rot in Enum.GetValues(typeof(RotationState)))
+            {
+                Vector2I[] blocks = TetrominoData.GetBlocks(ActivePiece.Type, rot);
+                int minBlockX = int.MaxValue;
+                int maxBlockX = int.MinValue;
+                foreach (var b in blocks)
+                {
+                    if (b.X < minBlockX) minBlockX = b.X;
+                    if (b.X > maxBlockX) maxBlockX = b.X;
+                }
+
+                for (int x = -minBlockX; x < Board.Configuration.Width - maxBlockX; x++)
+                {
+                    int dropY = FindDropY(blocks, x);
+                    if (dropY < 0) continue;
+
+                    double score = EvaluatePlacement(blocks, x, dropY);
+                    if (score > bestScore)
+                    {
+                        bestScore = score;
+                        bestX = x;
+                        bestRot = rot;
+                    }
+                }
+            }
+
+            return bestScore > double.NegativeInfinity;
+        }
+
+        private int FindDropY(Vector2I[] blocks, int colX)
+        {
+            int currentY = Board.Configuration.TotalHeight - 1;
+            while (currentY >= 0)
+            {
+                if (Board.CheckCollision(blocks, new Vector2I(colX, currentY)))
+                {
+                    return currentY + 1;
+                }
+                currentY--;
+            }
+            return 0;
+        }
+
+        private double EvaluatePlacement(Vector2I[] blocks, int colX, int dropY)
+        {
+            int w = Board.Configuration.Width;
+            int h = Board.Configuration.TotalHeight;
+
+            int[] heights = new int[w];
+            for (int x = 0; x < w; x++)
+            {
+                for (int y = h - 1; y >= 0; y--)
+                {
+                    if (Board.GetCell(new Vector2I(x, y)).IsOccupied || IsSimulatedOccupied(x, y, blocks, colX, dropY))
+                    {
+                        heights[x] = y + 1;
+                        break;
+                    }
+                }
+            }
+
+            int holes = 0;
+            for (int x = 0; x < w; x++)
+            {
+                bool blockAbove = false;
+                for (int y = h - 1; y >= 0; y--)
+                {
+                    bool cellOccupied = Board.GetCell(new Vector2I(x, y)).IsOccupied || IsSimulatedOccupied(x, y, blocks, colX, dropY);
+                    if (cellOccupied)
+                    {
+                        blockAbove = true;
+                    }
+                    else if (blockAbove && y < Board.Configuration.Height)
+                    {
+                        holes++;
+                    }
+                }
+            }
+
+            int bumpiness = 0;
+            for (int x = 0; x < w - 1; x++)
+            {
+                bumpiness += Math.Abs(heights[x] - heights[x + 1]);
+            }
+
+            int aggregateHeight = 0;
+            for (int x = 0; x < w; x++)
+            {
+                aggregateHeight += heights[x];
+            }
+
+            return -0.51 * aggregateHeight - 0.35 * holes - 0.18 * bumpiness;
+        }
+
+        private bool IsSimulatedOccupied(int x, int y, Vector2I[] blocks, int colX, int dropY)
+        {
+            foreach (var b in blocks)
+            {
+                if (b.X + colX == x && b.Y + dropY == y)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public void SaveHistoryState()
+        {
+            if (ActivePiece != null)
+            {
+                SaveHistoryState(ActivePiece.Type);
+            }
+        }
+
+        public Vector2I CalculateLandingPosition(TetrominoType type, RotationState rotation, int xPos)
+        {
+            Vector2I[] relativeBlocks = TetrominoData.GetBlocks(type, rotation);
+            
+            int minX = int.MaxValue;
+            int maxX = int.MinValue;
+            foreach (var b in relativeBlocks)
+            {
+                if (b.X < minX) minX = b.X;
+                if (b.X > maxX) maxX = b.X;
+            }
+            
+            int limitRight = Board.Configuration.Width - 1 - maxX;
+            int clampedX = Math.Max(-minX, Math.Min(xPos, limitRight));
+            
+            int startY = Board.Configuration.Height - 1;
+            while (startY >= 0)
+            {
+                if (Board.CheckCollision(relativeBlocks, new Vector2I(clampedX, startY)))
+                {
+                    return new Vector2I(clampedX, startY + 1);
+                }
+                startY--;
+            }
+            return new Vector2I(clampedX, 0);
+        }
+
+        public class HistoryState
+        {
+            public CellState[,] GridCopy = new CellState[0, 0];
+            public TetrominoType? HeldPiece;
+            public bool CanSwap;
+            public bool HasActivePiece;
+            public TetrominoType ActivePieceType;
+            public Vector2I ActivePiecePosition;
+            public RotationState ActivePieceRotation;
+            public List<TetrominoType> PieceQueue = new();
+            public float FallTimer;
+            public float LockDelayTimer;
         }
     }
 }

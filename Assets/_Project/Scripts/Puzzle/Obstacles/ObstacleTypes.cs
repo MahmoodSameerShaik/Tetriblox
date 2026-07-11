@@ -24,30 +24,106 @@ namespace Tetriblox.Puzzle.Obstacles
     {
         public override string TypeName => "IceBlock";
 
+        public override void OnCleared(Gameplay.Board.Board board, Vector2I position, ref CellState cell)
+        {
+            // Shatter the ice layer, keeping the underlying block occupied!
+            cell.ObstacleType = null;
+            cell.Integrity = 0;
+            
+            // Assign a visual color theme index (1 to 7) to reveal a colored block
+            cell.VisualThemeIndex = (position.X + position.Y) % 7 + 1;
+            
+            // Instruct the board to keep this cell occupied during current line clears
+            board.CellsToKeep.Add(position);
+        }
+
         public override void OnLineClearedAdjacent(Gameplay.Board.Board board, Vector2I position, ref CellState cell)
         {
             cell.Integrity--;
             if (cell.Integrity <= 0)
             {
-                cell = CellState.Empty;
+                // Melt the ice layer, revealing the underlying block
+                cell.ObstacleType = null;
+                cell.VisualThemeIndex = (position.X + position.Y) % 7 + 1;
             }
         }
     }
 
     /// <summary>
-    /// Padlocked block that unlocks when adjacent lines are cleared.
+    /// Padlocked block. Indestructible until unlocked by clearing a KeyBlock.
     /// </summary>
     public class LockedBlock : Obstacle
     {
         public override string TypeName => "LockedBlock";
+        
+        public override void OnCleared(Gameplay.Board.Board board, Vector2I position, ref CellState cell)
+        {
+            // Indestructible under normal clears until unlocked
+        }
+    }
+
+    /// <summary>
+    /// Key block that unlocks all LockedBlocks on the board when cleared.
+    /// </summary>
+    public class KeyBlock : Obstacle
+    {
+        public override string TypeName => "KeyBlock";
+
+        public override void OnCleared(Gameplay.Board.Board board, Vector2I position, ref CellState cell)
+        {
+            base.OnCleared(board, position, ref cell);
+            cell = CellState.Empty;
+            board.SetCell(position, CellState.Empty);
+
+            int w = board.Configuration.Width;
+            int h = board.Configuration.Height;
+            for (int x = 0; x < w; x++)
+            {
+                for (int y = 0; y < h; y++)
+                {
+                    Vector2I targetPos = new Vector2I(x, y);
+                    CellState targetCell = board.GetCell(targetPos);
+                    if (targetCell.IsOccupied && targetCell.ObstacleType == "LockedBlock")
+                    {
+                        // Unlock: convert to normal block by removing obstacle type
+                        targetCell.ObstacleType = null;
+                        board.SetCell(targetPos, targetCell);
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Wood block that breaks on a single adjacent clear.
+    /// </summary>
+    public class WoodBlock : Obstacle
+    {
+        public override string TypeName => "WoodBlock";
 
         public override void OnLineClearedAdjacent(Gameplay.Board.Board board, Vector2I position, ref CellState cell)
         {
-            // Crack the lock
+            cell = CellState.Empty;
+        }
+    }
+
+    /// <summary>
+    /// Stone block with 3 HP. Integrity drops on adjacent clears, crumble at 0.
+    /// </summary>
+    public class StoneBlock : Obstacle
+    {
+        public override string TypeName => "StoneBlock";
+
+        public override void OnCleared(Gameplay.Board.Board board, Vector2I position, ref CellState cell)
+        {
+            // Direct clears do not destroy stone block; must hit adjacent lines
+        }
+
+        public override void OnLineClearedAdjacent(Gameplay.Board.Board board, Vector2I position, ref CellState cell)
+        {
             cell.Integrity--;
             if (cell.Integrity <= 0)
             {
-                // Becomes a normal block after unlocking, or vanishes
                 cell = CellState.Empty;
             }
         }
@@ -120,23 +196,34 @@ namespace Tetriblox.Puzzle.Obstacles
     }
 
     /// <summary>
-    /// Dynamic registry maintaining references to obstacle behavior archetypes.
+    /// Dynamic registry maintaining references to board entity behavior archetypes.
     /// </summary>
     public static class ObstacleRegistry
     {
-        private static readonly Dictionary<string, Obstacle> Registry = new()
+        private static readonly Dictionary<string, BoardEntity> Registry = new()
         {
             ["SteelBlock"] = new SteelBlock(),
             ["IceBlock"] = new IceBlock(),
             ["LockedBlock"] = new LockedBlock(),
             ["StarBlock"] = new StarBlock(),
-            ["BombBlock"] = new BombBlock()
+            ["BombBlock"] = new BombBlock(),
+            ["WoodBlock"] = new WoodBlock(),
+            ["StoneBlock"] = new StoneBlock(),
+            ["KeyBlock"] = new KeyBlock(),
+
+            // Sprint 9 Advanced Entities
+            ["PortalTile"] = new Tetriblox.Puzzle.BoardEntities.PortalTile(),
+            ["ConveyorTile"] = new Tetriblox.Puzzle.BoardEntities.ConveyorTile(),
+            ["SwitchTile"] = new Tetriblox.Puzzle.BoardEntities.SwitchTile(),
+            ["LaserTile"] = new Tetriblox.Puzzle.BoardEntities.LaserTile(),
+            ["CrateBlock"] = new Tetriblox.Puzzle.BoardEntities.CrateBlock(),
+            ["TntBlock"] = new Tetriblox.Puzzle.BoardEntities.TntBlock()
         };
 
         /// <summary>
         /// Retrieves the behavior class instance associated with the type name.
         /// </summary>
-        public static Obstacle? Get(string typeName)
+        public static BoardEntity? Get(string typeName)
         {
             if (Registry.TryGetValue(typeName, out var obs)) return obs;
             return null;

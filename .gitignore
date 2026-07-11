@@ -1,13 +1,13 @@
 # Unity gitignore
 # https://github.com/github/gitignore/blob/main/Unity.gitignore
 
-[Library]/
-[Temp]/
-[Obj]/
-[Build]/
-[Builds]/
-[Logs]/
-[UserSettings]/
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
 
 # Memory dumps
 *.lldb

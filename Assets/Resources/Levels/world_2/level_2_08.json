@@ -1,0 +1,55 @@
+{
+  "Id": "level_2_08",
+  "WorldId": "world_2",
+  "DifficultyTier": "Hard",
+  "TimeLimit": 0,
+  "AllowBoostersInLevel": true,
+  "Version": 1,
+  "Metadata": {
+    "Name": "Stage 2-8",
+    "Difficulty": "Normal",
+    "TargetScore": 1000,
+    "Star1Threshold": 500,
+    "Star2Threshold": 1000,
+    "Star3Threshold": 1500
+  },
+  "BoardConfig": {
+    "Width": 10,
+    "Height": 20,
+    "HiddenRows": 20,
+    "SpawnPosition": {
+      "X": 4,
+      "Y": 20
+    }
+  },
+  "PieceSequence": [],
+  "PlacementLimit": 0,
+  "AllowedPieceTypes": [],
+  "InitialBoard": [
+    {
+      "X": 0,
+      "Y": 0,
+      "Type": "StoneBlock",
+      "Integrity": 3
+    },
+    {
+      "X": 1,
+      "Y": 0,
+      "Type": "StoneBlock",
+      "Integrity": 3
+    },
+    {
+      "X": 2,
+      "Y": 0,
+      "Type": "StoneBlock",
+      "Integrity": 3
+    }
+  ],
+  "Objectives": [
+    {
+      "Type": "DestroyObstacle",
+      "TargetValue": 3,
+      "TargetItem": "StoneBlock"
+    }
+  ]
+}

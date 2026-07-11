@@ -76,5 +76,15 @@ namespace Tetriblox.Gameplay.Pieces
         {
             CanSwap = true;
         }
+
+        /// <summary>
+        /// Restores the hold state during an Undo rewind operation.
+        /// </summary>
+        public void RestoreState(TetrominoType? held, bool canSwap)
+        {
+            HeldPiece = held;
+            CanSwap = canSwap;
+            OnHoldChanged?.Invoke(HeldPiece);
+        }
     }
 }

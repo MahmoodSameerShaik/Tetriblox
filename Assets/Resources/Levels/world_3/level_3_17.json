@@ -1,0 +1,36 @@
+{
+  "Id": "level_3_17",
+  "WorldId": "world_3",
+  "DifficultyTier": "Hard",
+  "TimeLimit": 0,
+  "AllowBoostersInLevel": true,
+  "Version": 1,
+  "Metadata": {
+    "Name": "Stage 3-17",
+    "Difficulty": "Normal",
+    "TargetScore": 1000,
+    "Star1Threshold": 500,
+    "Star2Threshold": 1000,
+    "Star3Threshold": 1500
+  },
+  "BoardConfig": {
+    "Width": 10,
+    "Height": 20,
+    "HiddenRows": 20,
+    "SpawnPosition": {
+      "X": 4,
+      "Y": 20
+    }
+  },
+  "PieceSequence": [],
+  "PlacementLimit": 0,
+  "AllowedPieceTypes": [],
+  "InitialBoard": [],
+  "Objectives": [
+    {
+      "Type": "ClearLines",
+      "TargetValue": 15,
+      "TargetItem": ""
+    }
+  ]
+}

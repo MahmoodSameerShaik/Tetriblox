@@ -1,0 +1,12 @@
+{
+  "ThemeId": "Forest",
+  "BackgroundSpritePath": "Textures/Backgrounds/Forest",
+  "AmbientParticlePreset": "Leaves",
+  "HudColorHex": "#2D6A4F",
+  "MapColorHex": "#40916C",
+  "NodeStyle": "forest",
+  "BoardAccentColorHex": "#1B4332",
+  "VictoryThemeMusicId": "victory_forest",
+  "FailureThemeMusicId": "failure_forest",
+  "MusicId": "music_forest"
+}

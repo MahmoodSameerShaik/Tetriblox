@@ -1,0 +1,17 @@
+{
+  "WorldId": "world_5",
+  "WorldName": "Volcanic Core",
+  "Description": "Confront the heat and survive the fire depths.",
+  "ThemeId": "Volcano",
+  "UnlockRequirement": "world_4",
+  "BossLevelId": "level_5_25",
+  "LevelIds": [
+    "level_5_01", "level_5_02", "level_5_03", "level_5_04", "level_5_05",
+    "level_5_06", "level_5_07", "level_5_08", "level_5_09", "level_5_10",
+    "level_5_11", "level_5_12", "level_5_13", "level_5_14", "level_5_15",
+    "level_5_16", "level_5_17", "level_5_18", "level_5_19", "level_5_20",
+    "level_5_21", "level_5_22", "level_5_23", "level_5_24", "level_5_25"
+  ],
+  "RewardCoins": 1000,
+  "RewardGems": 100
+}

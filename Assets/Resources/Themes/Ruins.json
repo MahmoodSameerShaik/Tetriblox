@@ -1,0 +1,12 @@
+{
+  "ThemeId": "Ruins",
+  "BackgroundSpritePath": "Textures/Backgrounds/Ruins",
+  "AmbientParticlePreset": "Dust",
+  "HudColorHex": "#8C7853",
+  "MapColorHex": "#B5A47C",
+  "NodeStyle": "ruins",
+  "BoardAccentColorHex": "#5C4D3C",
+  "VictoryThemeMusicId": "victory_ruins",
+  "FailureThemeMusicId": "failure_forest",
+  "MusicId": "music_ruins"
+}

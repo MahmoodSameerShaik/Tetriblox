@@ -1,0 +1,12 @@
+{
+  "ThemeId": "Frozen",
+  "BackgroundSpritePath": "Textures/Backgrounds/Frozen",
+  "AmbientParticlePreset": "Snow",
+  "HudColorHex": "#90E0EF",
+  "MapColorHex": "#ADE8F4",
+  "NodeStyle": "frozen",
+  "BoardAccentColorHex": "#0096C7",
+  "VictoryThemeMusicId": "victory_crystal",
+  "FailureThemeMusicId": "failure_crystal",
+  "MusicId": "music_frozen"
+}

@@ -1,6 +1,10 @@
+using System.Collections.Generic;
 using Tetriblox.Gameplay;
+using Tetriblox.Gameplay.Board;
+using Tetriblox.Gameplay.Pieces;
 using Tetriblox.Infrastructure.Events;
 using Tetriblox.Infrastructure.Logging;
+using Tetriblox.Puzzle.Boosters;
 using Tetriblox.Puzzle.Levels;
 using Tetriblox.Puzzle.Objectives;
 using Tetriblox.Puzzle.Obstacles;
@@ -158,6 +162,87 @@ namespace Tetriblox.Puzzle
             IsLevelActive = false;
 
             Failure.HandleFailure(evt.Reason);
+        }
+
+        public void DestroyBlockAt(Vector2I pos)
+        {
+            var board = _gameEngine.Board;
+            CellState cell = board.GetCell(pos);
+            if (!cell.IsOccupied) return;
+
+            _gameEngine.SaveHistoryState();
+
+            string? obstacleType = cell.ObstacleType;
+            if (!string.IsNullOrEmpty(obstacleType))
+            {
+                Obstacle? obs = ObstacleRegistry.Get(obstacleType);
+                if (obs != null)
+                {
+                    obs.OnCleared(board, pos, ref cell);
+                    _eventBus.Publish(new DestroyObstacleObjectiveEvent(obstacleType));
+                }
+            }
+
+            board.SetCell(pos, CellState.Empty);
+            _eventBus.Publish(new Boosters.BlockDestroyedEvent(pos, obstacleType));
+
+            List<int> fullRows = board.GetFullRows();
+            if (fullRows.Count > 0)
+            {
+                _eventBus.Publish(new PreLineClearedEvent(fullRows));
+                board.ClearLines(fullRows);
+                _eventBus.Publish(new LineClearedEvent(fullRows));
+            }
+        }
+
+        public void Destroy3x3AreaAt(Vector2I center)
+        {
+            var board = _gameEngine.Board;
+            _gameEngine.SaveHistoryState();
+
+            List<Vector2I> cellsToDestroy = new List<Vector2I>();
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                for (int dy = -1; dy <= 1; dy++)
+                {
+                    Vector2I pos = new Vector2I(center.X + dx, center.Y + dy);
+                    if (board.IsWithinBounds(pos))
+                    {
+                        CellState cell = board.GetCell(pos);
+                        if (cell.IsOccupied)
+                        {
+                            cellsToDestroy.Add(pos);
+                        }
+                    }
+                }
+            }
+
+            foreach (var pos in cellsToDestroy)
+            {
+                CellState cell = board.GetCell(pos);
+                string? obstacleType = cell.ObstacleType;
+                if (!string.IsNullOrEmpty(obstacleType))
+                {
+                    Obstacle? obs = ObstacleRegistry.Get(obstacleType);
+                    if (obs != null)
+                    {
+                        obs.OnCleared(board, pos, ref cell);
+                        _eventBus.Publish(new DestroyObstacleObjectiveEvent(obstacleType));
+                    }
+                }
+                board.SetCell(pos, CellState.Empty);
+                _eventBus.Publish(new Boosters.BlockDestroyedEvent(pos, obstacleType));
+            }
+
+            List<int> fullRows = board.GetFullRows();
+            if (fullRows.Count > 0)
+            {
+                _eventBus.Publish(new PreLineClearedEvent(fullRows));
+                board.ClearLines(fullRows);
+                _eventBus.Publish(new LineClearedEvent(fullRows));
+            }
+
+            _eventBus.Publish(new Boosters.BombExplodedEvent(center, cellsToDestroy.Count));
         }
     }
 }

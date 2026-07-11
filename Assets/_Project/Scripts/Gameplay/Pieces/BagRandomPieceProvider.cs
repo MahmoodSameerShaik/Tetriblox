@@ -13,14 +13,36 @@ namespace Tetriblox.Gameplay.Pieces
         private readonly IRandomProvider _random;
         private readonly List<TetrominoType> _queue = new();
         private readonly List<TetrominoType> _bag = new();
+        private readonly List<TetrominoType> _allowedTypes;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="BagRandomPieceProvider"/> class.
         /// </summary>
         /// <param name="random">Random number provider.</param>
-        public BagRandomPieceProvider(IRandomProvider random)
+        /// <param name="allowedTypes">Optional allowed tetromino types.</param>
+        public BagRandomPieceProvider(IRandomProvider random, IEnumerable<TetrominoType>? allowedTypes = null)
         {
             _random = random;
+            if (allowedTypes != null)
+            {
+                _allowedTypes = new List<TetrominoType>(allowedTypes);
+            }
+            else
+            {
+                _allowedTypes = new List<TetrominoType>
+                {
+                    TetrominoType.I, TetrominoType.O, TetrominoType.T,
+                    TetrominoType.S, TetrominoType.Z, TetrominoType.J, TetrominoType.L
+                };
+            }
+
+            if (_allowedTypes.Count == 0)
+            {
+                _allowedTypes.AddRange(new[] {
+                    TetrominoType.I, TetrominoType.O, TetrominoType.T,
+                    TetrominoType.S, TetrominoType.Z, TetrominoType.J, TetrominoType.L
+                });
+            }
             Reset();
         }
 
@@ -58,18 +80,26 @@ namespace Tetriblox.Gameplay.Pieces
         {
             _queue.Clear();
             RefillQueue();
+
+            if (_queue.Count > 0 && (_queue[0] == TetrominoType.S || _queue[0] == TetrominoType.Z))
+            {
+                for (int i = 1; i < _queue.Count; i++)
+                {
+                    if (_queue[i] != TetrominoType.S && _queue[i] != TetrominoType.Z)
+                    {
+                        TetrominoType temp = _queue[0];
+                        _queue[0] = _queue[i];
+                        _queue[i] = temp;
+                        break;
+                    }
+                }
+            }
         }
 
         private void RefillQueue()
         {
             _bag.Clear();
-            _bag.Add(TetrominoType.I);
-            _bag.Add(TetrominoType.O);
-            _bag.Add(TetrominoType.T);
-            _bag.Add(TetrominoType.S);
-            _bag.Add(TetrominoType.Z);
-            _bag.Add(TetrominoType.J);
-            _bag.Add(TetrominoType.L);
+            _bag.AddRange(_allowedTypes);
 
             // Fisher-Yates shuffle using IRandomProvider
             for (int i = _bag.Count - 1; i > 0; i--)
@@ -81,6 +111,19 @@ namespace Tetriblox.Gameplay.Pieces
             }
 
             _queue.AddRange(_bag);
+        }
+        public IReadOnlyList<TetrominoType> QueueCopy => _queue;
+
+        public void RestoreQueue(IEnumerable<TetrominoType> queueState)
+        {
+            _queue.Clear();
+            _queue.AddRange(queueState);
+        }
+
+        public void ShuffleQueue()
+        {
+            _queue.Clear();
+            RefillQueue();
         }
     }
 }

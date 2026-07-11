@@ -1,0 +1,12 @@
+{
+  "ThemeId": "Crystal",
+  "BackgroundSpritePath": "Textures/Backgrounds/Crystal",
+  "AmbientParticlePreset": "Sparkles",
+  "HudColorHex": "#0077B6",
+  "MapColorHex": "#0096C7",
+  "NodeStyle": "crystal",
+  "BoardAccentColorHex": "#03045E",
+  "VictoryThemeMusicId": "victory_crystal",
+  "FailureThemeMusicId": "failure_crystal",
+  "MusicId": "music_crystal"
+}

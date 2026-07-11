@@ -1,0 +1,17 @@
+{
+  "WorldId": "world_4",
+  "WorldName": "Frozen Peaks",
+  "Description": "Scale the freezing mountains and survive the cold.",
+  "ThemeId": "Frozen",
+  "UnlockRequirement": "world_3",
+  "BossLevelId": "level_4_25",
+  "LevelIds": [
+    "level_4_01", "level_4_02", "level_4_03", "level_4_04", "level_4_05",
+    "level_4_06", "level_4_07", "level_4_08", "level_4_09", "level_4_10",
+    "level_4_11", "level_4_12", "level_4_13", "level_4_14", "level_4_15",
+    "level_4_16", "level_4_17", "level_4_18", "level_4_19", "level_4_20",
+    "level_4_21", "level_4_22", "level_4_23", "level_4_24", "level_4_25"
+  ],
+  "RewardCoins": 500,
+  "RewardGems": 40
+}

@@ -24,6 +24,11 @@ namespace Tetriblox.Gameplay.Board
         public event Action<Vector2I, CellState>? OnCellChanged;
 
         /// <summary>
+        /// Specific cell coordinates to retain during the current line clearing phase (e.g., ice-shattered blocks).
+        /// </summary>
+        public HashSet<Vector2I> CellsToKeep { get; } = new();
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="Board"/> class.
         /// </summary>
         /// <param name="config">The grid dimension configuration.</param>
@@ -31,6 +36,14 @@ namespace Tetriblox.Gameplay.Board
         public Board(BoardConfiguration config, ITetribloxLogger logger)
         {
             _logger = logger;
+            Resize(config);
+        }
+
+        /// <summary>
+        /// Resizes the board grid dimensions and clears all cells.
+        /// </summary>
+        public void Resize(BoardConfiguration config)
+        {
             Configuration = config;
             _grid = new CellState[config.Width, config.TotalHeight];
             ClearAll();
@@ -133,26 +146,64 @@ namespace Tetriblox.Gameplay.Board
 
             _logger.Log(LogSeverity.Info, $"Clearing {clearedRows.Count} line(s) from board.", "BOARD");
 
-            // Perform shifts row by row from bottom to top
-            int shifts = 0;
-            for (int y = 0; y < Configuration.TotalHeight; y++)
+            // Filter out rows that have kept cells so they don't cause shifts
+            List<int> rowsToShift = new();
+            foreach (int y in clearedRows)
             {
-                while (clearedRows.Contains(y + shifts) && (y + shifts) < Configuration.TotalHeight)
+                bool hasKeptCells = false;
+                for (int x = 0; x < Configuration.Width; x++)
                 {
-                    shifts++;
+                    if (CellsToKeep.Contains(new Vector2I(x, y)))
+                    {
+                        hasKeptCells = true;
+                        break;
+                    }
                 }
 
-                if (shifts > 0 && y + shifts < Configuration.TotalHeight)
+                if (hasKeptCells)
                 {
-                    CopyRow(y + shifts, y);
+                    // Clear other cells in this row but do NOT shift rows above it
+                    for (int x = 0; x < Configuration.Width; x++)
+                    {
+                        Vector2I pos = new Vector2I(x, y);
+                        if (!CellsToKeep.Contains(pos))
+                        {
+                            _grid[x, y] = CellState.Empty;
+                            OnCellChanged?.Invoke(pos, CellState.Empty);
+                        }
+                    }
+                }
+                else
+                {
+                    rowsToShift.Add(y);
                 }
             }
 
-            // Fill top rows with empty cells
-            for (int y = Configuration.TotalHeight - shifts; y < Configuration.TotalHeight; y++)
+            // Perform shifts row by row from bottom to top for shifting rows
+            if (rowsToShift.Count > 0)
             {
-                FillRowEmpty(y);
+                int shifts = 0;
+                for (int y = 0; y < Configuration.TotalHeight; y++)
+                {
+                    while (rowsToShift.Contains(y + shifts) && (y + shifts) < Configuration.TotalHeight)
+                    {
+                        shifts++;
+                    }
+
+                    if (shifts > 0 && y + shifts < Configuration.TotalHeight)
+                    {
+                        CopyRow(y + shifts, y);
+                    }
+                }
+
+                // Fill top rows with empty cells
+                for (int y = Configuration.TotalHeight - shifts; y < Configuration.TotalHeight; y++)
+                {
+                    FillRowEmpty(y);
+                }
             }
+
+            CellsToKeep.Clear();
         }
 
         private bool IsRowFull(int y)

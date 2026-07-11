@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
+using Tetriblox.Gameplay;
+using Tetriblox.Gameplay.Pieces;
 using Tetriblox.Gameplay.Board;
 using Tetriblox.Infrastructure.Events;
 using Tetriblox.Infrastructure.Logging;
+using Tetriblox.Puzzle.Levels;
 using Tetriblox.Puzzle.Obstacles;
 
 namespace Tetriblox.Puzzle.Objectives
@@ -40,6 +43,8 @@ namespace Tetriblox.Puzzle.Objectives
             _eventBus.Subscribe<LineClearedEvent>(OnLinesCleared);
             _eventBus.Subscribe<DestroyObstacleObjectiveEvent>(OnObstacleCleared);
             _eventBus.Subscribe<PieceLockedEvent>(OnPieceLocked);
+            _eventBus.Subscribe<PreLineClearedEvent>(OnPreLineCleared);
+            _eventBus.Subscribe<ScoreChangedEvent>(OnScoreChanged);
         }
 
         /// <summary>
@@ -50,6 +55,8 @@ namespace Tetriblox.Puzzle.Objectives
             _eventBus.Unsubscribe<LineClearedEvent>(OnLinesCleared);
             _eventBus.Unsubscribe<DestroyObstacleObjectiveEvent>(OnObstacleCleared);
             _eventBus.Unsubscribe<PieceLockedEvent>(OnPieceLocked);
+            _eventBus.Unsubscribe<PreLineClearedEvent>(OnPreLineCleared);
+            _eventBus.Unsubscribe<ScoreChangedEvent>(OnScoreChanged);
         }
 
         /// <summary>
@@ -70,6 +77,25 @@ namespace Tetriblox.Puzzle.Objectives
                     _activeObjectives.Add(obj);
                     _logger.Log(LogSeverity.Info, $"Loaded Level Objective: {cfg.Type} (target={cfg.TargetValue})", "PUZZLE");
                 }
+            }
+        }
+
+        public List<int> GetObjectivesProgress()
+        {
+            var progress = new List<int>();
+            foreach (var obj in _activeObjectives)
+            {
+                progress.Add(obj.CurrentValue);
+            }
+            return progress;
+        }
+
+        public void RestoreObjectivesProgress(List<int> progress)
+        {
+            if (progress == null || progress.Count != _activeObjectives.Count) return;
+            for (int i = 0; i < _activeObjectives.Count; i++)
+            {
+                _activeObjectives[i].RestoreProgress(progress[i]);
             }
         }
 
@@ -95,6 +121,8 @@ namespace Tetriblox.Puzzle.Objectives
                 "DestroyObstacle" => new DestroyObstacleObjective(),
                 "CollectStars" => new CollectStarsObjective(),
                 "ClearBoard" => new ClearBoardObjective(),
+                "CollectColor" => new CollectColorObjective(),
+                "ReachScore" => new ReachScoreObjective(),
                 _ => null
             };
         }
@@ -162,6 +190,43 @@ namespace Tetriblox.Puzzle.Objectives
                 }
             }
             return true;
+        }
+
+        private void OnPreLineCleared(PreLineClearedEvent evt)
+        {
+            foreach (int y in evt.RowIndices)
+            {
+                for (int x = 0; x < _board.Configuration.Width; x++)
+                {
+                    CellState cell = _board.GetCell(new Vector2I(x, y));
+                    if (cell.IsOccupied && string.IsNullOrEmpty(cell.ObstacleType))
+                    {
+                        int themeIdx = cell.VisualThemeIndex - 1;
+                        if (themeIdx >= 0 && themeIdx < 7)
+                        {
+                            TetrominoType pieceType = (TetrominoType)themeIdx;
+                            foreach (var obj in _activeObjectives)
+                            {
+                                if (obj is CollectColorObjective colorObj)
+                                {
+                                    colorObj.HandleBlocksCleared(pieceType, 1);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        private void OnScoreChanged(ScoreChangedEvent evt)
+        {
+            foreach (var obj in _activeObjectives)
+            {
+                if (obj is ReachScoreObjective scoreObj)
+                {
+                    scoreObj.HandleScoreChanged(evt.Score);
+                }
+            }
         }
     }
 

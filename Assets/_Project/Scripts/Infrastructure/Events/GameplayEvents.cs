@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Tetriblox.Gameplay;
 using Tetriblox.Gameplay.Pieces;
 
 namespace Tetriblox.Infrastructure.Events
@@ -29,10 +30,13 @@ namespace Tetriblox.Infrastructure.Events
     {
         public TetrominoType PieceType { get; }
         public Vector2I LockPosition { get; }
-        public PieceLockedEvent(TetrominoType type, Vector2I pos)
+        public Vector2I[] AbsoluteBlocks { get; }
+
+        public PieceLockedEvent(TetrominoType type, Vector2I pos, Vector2I[] absoluteBlocks)
         {
             PieceType = type;
             LockPosition = pos;
+            AbsoluteBlocks = absoluteBlocks;
         }
     }
 
@@ -69,5 +73,17 @@ namespace Tetriblox.Infrastructure.Events
     {
         public string PowerupType { get; }
         public PowerupUsedEvent(string type) => PowerupType = type;
+    }
+
+    /// <summary>Fires when the gameplay score changes.</summary>
+    public class ScoreChangedEvent : IEvent
+    {
+        public int Score { get; }
+        public ScoreChangedEvent(int score) => Score = score;
+    }
+
+    /// <summary>Fires when a gameplay history snapshot is recorded.</summary>
+    public class SaveHistoryEvent : IEvent
+    {
     }
 }

@@ -22,8 +22,9 @@ namespace Tetriblox.Puzzle.Obstacles
             _eventBus = eventBus;
             _logger = logger;
 
-            // Subscribe to pre-clearing events to perform adjustments prior to gravity shifts
             _eventBus.Subscribe<PreLineClearedEvent>(OnPreLineCleared);
+            _eventBus.Subscribe<PieceLockedEvent>(OnPieceLocked);
+            _eventBus.Subscribe<Triggers.TurnFinishedEvent>(OnTurnFinished);
         }
 
         /// <summary>
@@ -32,6 +33,67 @@ namespace Tetriblox.Puzzle.Obstacles
         public void Dispose()
         {
             _eventBus.Unsubscribe<PreLineClearedEvent>(OnPreLineCleared);
+            _eventBus.Unsubscribe<PieceLockedEvent>(OnPieceLocked);
+            _eventBus.Unsubscribe<Triggers.TurnFinishedEvent>(OnTurnFinished);
+        }
+
+        private void OnPieceLocked(PieceLockedEvent evt)
+        {
+            int w = _board.Configuration.Width;
+            int h = _board.Configuration.Height;
+            for (int x = 0; x < w; x++)
+            {
+                for (int y = 0; y < h; y++)
+                {
+                    Vector2I pos = new Vector2I(x, y);
+                    CellState cell = _board.GetCell(pos);
+                    if (cell.IsOccupied && !string.IsNullOrEmpty(cell.ObstacleType))
+                    {
+                        BoardEntity? obs = ObstacleRegistry.Get(cell.ObstacleType);
+                        if (obs != null)
+                        {
+                            obs.OnPieceLocked(_board, pos, ref cell, evt.AbsoluteBlocks);
+                            _board.SetCell(pos, cell);
+                        }
+                    }
+                }
+            }
+        }
+
+        private void OnTurnFinished(Triggers.TurnFinishedEvent evt)
+        {
+            int w = _board.Configuration.Width;
+            int h = _board.Configuration.Height;
+            List<(Vector2I Pos, string Type)> entities = new();
+            for (int x = 0; x < w; x++)
+            {
+                for (int y = 0; y < h; y++)
+                {
+                    Vector2I pos = new Vector2I(x, y);
+                    CellState cell = _board.GetCell(pos);
+                    if (cell.IsOccupied && !string.IsNullOrEmpty(cell.ObstacleType))
+                    {
+                        entities.Add((pos, cell.ObstacleType));
+                    }
+                }
+            }
+
+            foreach (var entity in entities)
+            {
+                CellState cell = _board.GetCell(entity.Pos);
+                if (cell.IsOccupied && cell.ObstacleType == entity.Type)
+                {
+                    BoardEntity? obs = ObstacleRegistry.Get(cell.ObstacleType);
+                    if (obs != null)
+                    {
+                        obs.OnTurnFinished(_board, entity.Pos, ref cell);
+                        if (_board.GetCell(entity.Pos).ObstacleType == entity.Type)
+                        {
+                            _board.SetCell(entity.Pos, cell);
+                        }
+                    }
+                }
+            }
         }
 
         private void OnPreLineCleared(PreLineClearedEvent evt)
@@ -62,17 +124,18 @@ namespace Tetriblox.Puzzle.Obstacles
                     CellState cell = _board.GetCell(pos);
                     if (cell.IsOccupied && !string.IsNullOrEmpty(cell.ObstacleType))
                     {
-                        Obstacle? obs = ObstacleRegistry.Get(cell.ObstacleType);
+                        string originalType = cell.ObstacleType;
+                        BoardEntity? obs = ObstacleRegistry.Get(originalType);
                         if (obs != null)
                         {
-                            _logger.Log(LogSeverity.Verbose, $"Obstacle cleared: {cell.ObstacleType} at {pos}", "PUZZLE");
+                            _logger.Log(LogSeverity.Verbose, $"Obstacle cleared: {originalType} at {pos}", "PUZZLE");
                             
                             // Let the obstacle modify its cell (e.g. detonate bomb)
                             obs.OnCleared(_board, pos, ref cell);
                             _board.SetCell(pos, cell);
 
                             // Notify objective listeners of the destruction of this obstacle type
-                            _eventBus.Publish(new DestroyObstacleObjectiveEvent(cell.ObstacleType));
+                            _eventBus.Publish(new DestroyObstacleObjectiveEvent(originalType));
                         }
                     }
                 }
@@ -87,7 +150,8 @@ namespace Tetriblox.Puzzle.Obstacles
             CellState cell = _board.GetCell(target);
             if (cell.IsOccupied && !string.IsNullOrEmpty(cell.ObstacleType))
             {
-                Obstacle? obs = ObstacleRegistry.Get(cell.ObstacleType);
+                string originalType = cell.ObstacleType;
+                BoardEntity? obs = ObstacleRegistry.Get(originalType);
                 if (obs != null)
                 {
                     processed.Add(target);
@@ -98,11 +162,11 @@ namespace Tetriblox.Puzzle.Obstacles
 
                     if (prevIntegrity != cell.Integrity)
                     {
-                        _logger.Log(LogSeverity.Verbose, $"Obstacle damaged: {cell.ObstacleType} at {target} ({prevIntegrity} -> {cell.Integrity})", "PUZZLE");
+                        _logger.Log(LogSeverity.Verbose, $"Obstacle damaged: {originalType} at {target} ({prevIntegrity} -> {cell.Integrity})", "PUZZLE");
                         
                         if (cell.Integrity <= 0)
                         {
-                            _eventBus.Publish(new DestroyObstacleObjectiveEvent(cell.ObstacleType));
+                            _eventBus.Publish(new DestroyObstacleObjectiveEvent(originalType));
                         }
                     }
                 }
