@@ -1,0 +1,34 @@
+{
+  "Version": 1,
+  "WorldId": "world_6",
+  "WorldName": "Desert Mirage",
+  "Description": "Cross the shifting sands where nothing is as it seems.",
+  "ThemeId": "Desert",
+  "UnlockRequirement": "world_5",
+  "BossLevelId": "level_6_25",
+  "LevelIds": [
+    "level_6_01", "level_6_02", "level_6_03", "level_6_04", "level_6_05",
+    "level_6_06", "level_6_07", "level_6_08", "level_6_09", "level_6_10",
+    "level_6_11", "level_6_12", "level_6_13", "level_6_14", "level_6_15",
+    "level_6_16", "level_6_17", "level_6_18", "level_6_19", "level_6_20",
+    "level_6_21", "level_6_22", "level_6_23", "level_6_24", "level_6_25"
+  ],
+  "RewardCoins": 1500,
+  "RewardGems": 130,
+  "MusicId": "music_desert",
+  "BackgroundSpritePath": "Textures/Backgrounds/Desert",
+  "ObstacleSet": ["StarBlock", "WoodBlock", "LockedBlock", "KeyBlock", "IceBlock", "StoneBlock", "BombBlock", "SteelBlock"],
+  "AvailableMechanics": ["SwitchTile", "PortalTile", "ConveyorTile", "CrateBlock", "LaserTile", "TntBlock"],
+  "Collectibles": [],
+  "DifficultyCurve": { "StartDifficulty": 6, "EndDifficulty": 8, "CurveType": "Linear" },
+  "RewardTable": [
+    { "FromLevelIndex": 1, "ToLevelIndex": 25, "Coins": 1500, "Gems": 130, "Xp": 175 }
+  ],
+  "LoadingTips": [
+    "Sand conveyors never stop shifting - plan your drops ahead of the belt.",
+    "Mirages can hide a second path forward. Look for linked portals.",
+    "The desert sun is unforgiving - every mechanic you've learned still applies."
+  ],
+  "WorldIntroText": "Heat shimmers across endless dunes. The sand itself seems to move against you.",
+  "WorldOutroText": "The mirage fades. Ahead, smoke rises from an iron skyline."
+}

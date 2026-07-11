@@ -1,0 +1,34 @@
+{
+  "Version": 1,
+  "WorldId": "world_7",
+  "WorldName": "Iron Factory",
+  "Description": "Navigate the clanking gears and conveyor belts of the machine works.",
+  "ThemeId": "Factory",
+  "UnlockRequirement": "world_6",
+  "BossLevelId": "level_7_25",
+  "LevelIds": [
+    "level_7_01", "level_7_02", "level_7_03", "level_7_04", "level_7_05",
+    "level_7_06", "level_7_07", "level_7_08", "level_7_09", "level_7_10",
+    "level_7_11", "level_7_12", "level_7_13", "level_7_14", "level_7_15",
+    "level_7_16", "level_7_17", "level_7_18", "level_7_19", "level_7_20",
+    "level_7_21", "level_7_22", "level_7_23", "level_7_24", "level_7_25"
+  ],
+  "RewardCoins": 2000,
+  "RewardGems": 150,
+  "MusicId": "music_factory",
+  "BackgroundSpritePath": "Textures/Backgrounds/Factory",
+  "ObstacleSet": ["StarBlock", "WoodBlock", "LockedBlock", "KeyBlock", "IceBlock", "StoneBlock", "BombBlock", "SteelBlock"],
+  "AvailableMechanics": ["SwitchTile", "PortalTile", "ConveyorTile", "CrateBlock", "LaserTile", "TntBlock"],
+  "Collectibles": [],
+  "DifficultyCurve": { "StartDifficulty": 7, "EndDifficulty": 9, "CurveType": "Linear" },
+  "RewardTable": [
+    { "FromLevelIndex": 1, "ToLevelIndex": 25, "Coins": 2000, "Gems": 150, "Xp": 200 }
+  ],
+  "LoadingTips": [
+    "Switches power the factory's gates - press them before you need the door open.",
+    "Steel machinery is indestructible. Route around it, not through it.",
+    "Crates fall like gravity - use them to plug gaps in the production line."
+  ],
+  "WorldIntroText": "Gears grind and pistons hiss. Every mechanism here has a purpose - find it.",
+  "WorldOutroText": "The machine falls still. Beyond the factory gates, the stars wait."
+}

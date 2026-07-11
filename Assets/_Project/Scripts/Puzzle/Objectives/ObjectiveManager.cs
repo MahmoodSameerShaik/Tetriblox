@@ -7,6 +7,7 @@ using Tetriblox.Infrastructure.Events;
 using Tetriblox.Infrastructure.Logging;
 using Tetriblox.Puzzle.Levels;
 using Tetriblox.Puzzle.Obstacles;
+using Tetriblox.Puzzle.Triggers;
 
 namespace Tetriblox.Puzzle.Objectives
 {
@@ -45,6 +46,7 @@ namespace Tetriblox.Puzzle.Objectives
             _eventBus.Subscribe<PieceLockedEvent>(OnPieceLocked);
             _eventBus.Subscribe<PreLineClearedEvent>(OnPreLineCleared);
             _eventBus.Subscribe<ScoreChangedEvent>(OnScoreChanged);
+            _eventBus.Subscribe<CollectiblePickedEvent>(OnCollectiblePicked);
         }
 
         /// <summary>
@@ -57,6 +59,7 @@ namespace Tetriblox.Puzzle.Objectives
             _eventBus.Unsubscribe<PieceLockedEvent>(OnPieceLocked);
             _eventBus.Unsubscribe<PreLineClearedEvent>(OnPreLineCleared);
             _eventBus.Unsubscribe<ScoreChangedEvent>(OnScoreChanged);
+            _eventBus.Unsubscribe<CollectiblePickedEvent>(OnCollectiblePicked);
         }
 
         /// <summary>
@@ -123,6 +126,7 @@ namespace Tetriblox.Puzzle.Objectives
                 "ClearBoard" => new ClearBoardObjective(),
                 "CollectColor" => new CollectColorObjective(),
                 "ReachScore" => new ReachScoreObjective(),
+                "CollectItems" => new CollectItemsObjective(),
                 _ => null
             };
         }
@@ -225,6 +229,17 @@ namespace Tetriblox.Puzzle.Objectives
                 if (obj is ReachScoreObjective scoreObj)
                 {
                     scoreObj.HandleScoreChanged(evt.Score);
+                }
+            }
+        }
+
+        private void OnCollectiblePicked(CollectiblePickedEvent evt)
+        {
+            foreach (var obj in _activeObjectives)
+            {
+                if (obj is CollectItemsObjective itemsObj)
+                {
+                    itemsObj.HandleCollectiblePicked(evt.CollectibleId);
                 }
             }
         }

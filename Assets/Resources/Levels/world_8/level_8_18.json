@@ -1,0 +1,135 @@
+{
+  "Id": "level_8_18",
+  "WorldId": "world_8",
+  "DifficultyTier": "Expert",
+  "TimeLimit": 0,
+  "AllowBoostersInLevel": true,
+  "Version": 1,
+  "Metadata": {
+    "Name": "Void Sector 18",
+    "Difficulty": "Expert",
+    "TargetScore": 3320,
+    "Star1Threshold": 1660,
+    "Star2Threshold": 3320,
+    "Star3Threshold": 4980
+  },
+  "BoardConfig": {
+    "Width": 10,
+    "Height": 20,
+    "HiddenRows": 20,
+    "SpawnPosition": {
+      "X": 4,
+      "Y": 20
+    }
+  },
+  "PieceSequence": [],
+  "PlacementLimit": 0,
+  "AllowedPieceTypes": [],
+  "InitialBoard": [
+    {
+      "X": 9,
+      "Y": 0,
+      "Type": "LockedBlock",
+      "Integrity": 1,
+      "Direction": "",
+      "Speed": 1,
+      "Interval": 1,
+      "Group": "",
+      "Mode": ""
+    },
+    {
+      "X": 8,
+      "Y": 0,
+      "Type": "LockedBlock",
+      "Integrity": 1,
+      "Direction": "",
+      "Speed": 1,
+      "Interval": 1,
+      "Group": "",
+      "Mode": ""
+    },
+    {
+      "X": 7,
+      "Y": 0,
+      "Type": "LockedBlock",
+      "Integrity": 1,
+      "Direction": "",
+      "Speed": 1,
+      "Interval": 1,
+      "Group": "",
+      "Mode": ""
+    },
+    {
+      "X": 6,
+      "Y": 0,
+      "Type": "LockedBlock",
+      "Integrity": 1,
+      "Direction": "",
+      "Speed": 1,
+      "Interval": 1,
+      "Group": "",
+      "Mode": ""
+    },
+    {
+      "X": 5,
+      "Y": 0,
+      "Type": "LockedBlock",
+      "Integrity": 1,
+      "Direction": "",
+      "Speed": 1,
+      "Interval": 1,
+      "Group": "",
+      "Mode": ""
+    },
+    {
+      "X": 0,
+      "Y": 0,
+      "Type": "KeyBlock",
+      "Integrity": 1,
+      "Direction": "",
+      "Speed": 1,
+      "Interval": 1,
+      "Group": "",
+      "Mode": ""
+    },
+    {
+      "X": 1,
+      "Y": 1,
+      "Type": "PortalTile",
+      "Integrity": 1,
+      "Direction": "",
+      "Speed": 1,
+      "Interval": 1,
+      "Group": "w8_l18_portal",
+      "Mode": ""
+    },
+    {
+      "X": 8,
+      "Y": 1,
+      "Type": "PortalTile",
+      "Integrity": 1,
+      "Direction": "",
+      "Speed": 1,
+      "Interval": 1,
+      "Group": "w8_l18_portal",
+      "Mode": ""
+    }
+  ],
+  "Objectives": [
+    {
+      "Type": "DestroyObstacle",
+      "TargetValue": 5,
+      "TargetItem": "LockedBlock"
+    }
+  ],
+  "Boss": {
+    "BossType": "",
+    "MaxHp": 10,
+    "ActionInterval": 3
+  },
+  "EnvironmentModifiers": [],
+  "Triggers": [],
+  "MapX": -1,
+  "MapY": -1,
+  "NodeType": "normal"
+}

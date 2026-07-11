@@ -5,6 +5,7 @@ using Tetriblox.Gameplay.Board;
 using Tetriblox.Infrastructure.Events;
 using Tetriblox.Infrastructure.Logging;
 using Tetriblox.Puzzle.BoardEntities;
+using Tetriblox.Puzzle.Bosses;
 using Tetriblox.Puzzle.Levels;
 using Tetriblox.Puzzle.Obstacles;
 using UnityEngine;
@@ -49,6 +50,7 @@ namespace Tetriblox.Puzzle.Triggers
             _eventBus.Subscribe<DestroyObstacleObjectiveEvent>(OnObstacleDestroyed);
             _eventBus.Subscribe<CollectiblePickedEvent>(OnCollectiblePicked);
             _eventBus.Subscribe<SwitchActivatedEvent>(OnSwitchActivated);
+            _eventBus.Subscribe<BossHpChangedEvent>(OnBossHpChanged);
         }
 
         public void Dispose()
@@ -58,9 +60,11 @@ namespace Tetriblox.Puzzle.Triggers
             _eventBus.Unsubscribe<DestroyObstacleObjectiveEvent>(OnObstacleDestroyed);
             _eventBus.Unsubscribe<CollectiblePickedEvent>(OnCollectiblePicked);
             _eventBus.Unsubscribe<SwitchActivatedEvent>(OnSwitchActivated);
+            _eventBus.Unsubscribe<BossHpChangedEvent>(OnBossHpChanged);
         }
 
         private void OnSwitchActivated(SwitchActivatedEvent evt) => UpdateSwitchState(evt.Position, evt.IsActive);
+        private void OnBossHpChanged(BossHpChangedEvent evt) => UpdateBossHp(evt.CurrentHp);
 
         public void LoadTriggers(List<LevelTriggerConfig> triggers, int initialBossHp)
         {
@@ -171,6 +175,18 @@ namespace Tetriblox.Puzzle.Triggers
                         Integrity = trigger.ActionVal > 0 ? trigger.ActionVal : 1
                     };
                     OnSpawnEntityRequired?.Invoke(trigger.ActionItem, spawnPos, data);
+                    break;
+
+                case "SpawnCollectible":
+                    Vector2I collectiblePos = new Vector2I(trigger.ActionX, trigger.ActionY);
+                    InitialBlockData collectibleData = new InitialBlockData
+                    {
+                        X = collectiblePos.X,
+                        Y = collectiblePos.Y,
+                        Type = "CollectibleTile",
+                        Group = trigger.ActionItem // Collectible definition id
+                    };
+                    OnSpawnEntityRequired?.Invoke("CollectibleTile", collectiblePos, collectibleData);
                     break;
 
                 case "RemoveObstacle":

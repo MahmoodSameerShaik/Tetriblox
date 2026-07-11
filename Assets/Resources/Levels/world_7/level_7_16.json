@@ -1,0 +1,91 @@
+{
+  "Id": "level_7_16",
+  "WorldId": "world_7",
+  "DifficultyTier": "Expert",
+  "TimeLimit": 0,
+  "AllowBoostersInLevel": true,
+  "Version": 1,
+  "Metadata": {
+    "Name": "Factory Line 16",
+    "Difficulty": "Expert",
+    "TargetScore": 2840,
+    "Star1Threshold": 1420,
+    "Star2Threshold": 2840,
+    "Star3Threshold": 4260
+  },
+  "BoardConfig": {
+    "Width": 10,
+    "Height": 20,
+    "HiddenRows": 20,
+    "SpawnPosition": {
+      "X": 4,
+      "Y": 20
+    }
+  },
+  "PieceSequence": [],
+  "PlacementLimit": 0,
+  "AllowedPieceTypes": [],
+  "InitialBoard": [
+    {
+      "X": 9,
+      "Y": 0,
+      "Type": "LockedBlock",
+      "Integrity": 1,
+      "Direction": "",
+      "Speed": 1,
+      "Interval": 1,
+      "Group": "",
+      "Mode": ""
+    },
+    {
+      "X": 8,
+      "Y": 0,
+      "Type": "LockedBlock",
+      "Integrity": 1,
+      "Direction": "",
+      "Speed": 1,
+      "Interval": 1,
+      "Group": "",
+      "Mode": ""
+    },
+    {
+      "X": 7,
+      "Y": 0,
+      "Type": "LockedBlock",
+      "Integrity": 1,
+      "Direction": "",
+      "Speed": 1,
+      "Interval": 1,
+      "Group": "",
+      "Mode": ""
+    },
+    {
+      "X": 0,
+      "Y": 0,
+      "Type": "KeyBlock",
+      "Integrity": 1,
+      "Direction": "",
+      "Speed": 1,
+      "Interval": 1,
+      "Group": "",
+      "Mode": ""
+    }
+  ],
+  "Objectives": [
+    {
+      "Type": "DestroyObstacle",
+      "TargetValue": 3,
+      "TargetItem": "LockedBlock"
+    }
+  ],
+  "Boss": {
+    "BossType": "",
+    "MaxHp": 10,
+    "ActionInterval": 3
+  },
+  "EnvironmentModifiers": [],
+  "Triggers": [],
+  "MapX": -1,
+  "MapY": -1,
+  "NodeType": "normal"
+}

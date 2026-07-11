@@ -1,0 +1,12 @@
+{
+  "ThemeId": "Desert",
+  "BackgroundSpritePath": "Textures/Backgrounds/Desert",
+  "AmbientParticlePreset": "SandDust",
+  "HudColorHex": "#D9A441",
+  "MapColorHex": "#E8C170",
+  "NodeStyle": "desert",
+  "BoardAccentColorHex": "#8C5E2A",
+  "VictoryThemeMusicId": "victory_desert",
+  "FailureThemeMusicId": "failure_desert",
+  "MusicId": "music_desert"
+}

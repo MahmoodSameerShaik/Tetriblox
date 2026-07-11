@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Tetriblox.Gameplay;
 using Tetriblox.Gameplay.Board;
 using Tetriblox.Puzzle.BoardEntities;
+using Tetriblox.Puzzle.Bosses;
 
 namespace Tetriblox.Puzzle.Obstacles
 {
@@ -218,7 +219,9 @@ namespace Tetriblox.Puzzle.Obstacles
             ["SwitchTile"] = new SwitchTile(),
             ["LaserTile"] = new LaserTile(),
             ["CrateBlock"] = new CrateBlock(),
-            ["TntBlock"] = new TntBlock()
+            ["TntBlock"] = new TntBlock(),
+            ["CollectibleTile"] = new CollectibleTile(),
+            ["BossCoreBlock"] = new BossCoreBlock()
         };
 
         /// <summary>

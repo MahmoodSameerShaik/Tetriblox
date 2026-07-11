@@ -86,6 +86,20 @@ namespace Tetriblox.Puzzle.Objectives
         }
     }
 
+    /// <summary>Objective: Collect a specific CollectibleDefinition id (see Tetriblox.Puzzle.Collectibles).</summary>
+    public class CollectItemsObjective : Objective
+    {
+        public override string ObjectiveType => "CollectItems";
+
+        public void HandleCollectiblePicked(string collectibleId)
+        {
+            if (collectibleId == TargetItem)
+            {
+                IncrementProgress();
+            }
+        }
+    }
+
     /// <summary>Objective: Clear all blocks from the playable area.</summary>
     public class ClearBoardObjective : Objective
     {

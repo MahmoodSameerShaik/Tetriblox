@@ -4,6 +4,7 @@ using Tetriblox.Gameplay.Board;
 using Tetriblox.Infrastructure.Events;
 using Tetriblox.Infrastructure.Logging;
 using Tetriblox.Puzzle.BoardEntities;
+using Tetriblox.Puzzle.Triggers;
 
 namespace Tetriblox.Puzzle.Obstacles
 {
@@ -98,6 +99,16 @@ namespace Tetriblox.Puzzle.Obstacles
                 }
             }
 
+            // Drain collectible pickups reported by CollectibleTile the same way switch states are.
+            if (_board.PendingCollectiblePickups.Count > 0)
+            {
+                foreach (string collectibleId in _board.PendingCollectiblePickups)
+                {
+                    _eventBus.Publish(new CollectiblePickedEvent(collectibleId));
+                }
+                _board.PendingCollectiblePickups.Clear();
+            }
+
             // Drain switch-state changes reported by SwitchTile (board entities have no direct
             // event bus access) and publish them for TriggerSystem/etc. to consume.
             if (_board.PendingSwitchStates.Count > 0)
@@ -177,7 +188,8 @@ namespace Tetriblox.Puzzle.Obstacles
                     if (prevIntegrity != cell.Integrity)
                     {
                         _logger.Log(LogSeverity.Verbose, $"Obstacle damaged: {originalType} at {target} ({prevIntegrity} -> {cell.Integrity})", "PUZZLE");
-                        
+                        _eventBus.Publish(new ObstacleDamagedEvent(originalType, target, cell.Integrity));
+
                         if (cell.Integrity <= 0)
                         {
                             _eventBus.Publish(new DestroyObstacleObjectiveEvent(originalType));
@@ -195,5 +207,24 @@ namespace Tetriblox.Puzzle.Obstacles
     {
         public string ObstacleType { get; }
         public DestroyObstacleObjectiveEvent(string type) => ObstacleType = type;
+    }
+
+    /// <summary>
+    /// Fires whenever an obstacle's Integrity changes from line-clear-adjacent damage
+    /// (not just full destruction, unlike DestroyObstacleObjectiveEvent). Used by BossManager
+    /// to track incremental boss HP loss.
+    /// </summary>
+    public class ObstacleDamagedEvent : IEvent
+    {
+        public string ObstacleType { get; }
+        public Vector2I Position { get; }
+        public int NewIntegrity { get; }
+
+        public ObstacleDamagedEvent(string obstacleType, Vector2I position, int newIntegrity)
+        {
+            ObstacleType = obstacleType;
+            Position = position;
+            NewIntegrity = newIntegrity;
+        }
     }
 }

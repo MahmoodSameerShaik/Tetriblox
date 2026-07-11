@@ -1,0 +1,28 @@
+{
+  "Collectibles": [
+    {
+      "Id": "coin_pouch",
+      "SpriteName": "collectible_coin_pouch",
+      "RewardType": "Coins",
+      "RewardAmount": 25,
+      "AnimationName": "collectible_sparkle",
+      "PickupSoundName": "sfx_collect_coin"
+    },
+    {
+      "Id": "gem_shard",
+      "SpriteName": "collectible_gem_shard",
+      "RewardType": "Gems",
+      "RewardAmount": 2,
+      "AnimationName": "collectible_sparkle",
+      "PickupSoundName": "sfx_collect_gem"
+    },
+    {
+      "Id": "xp_orb",
+      "SpriteName": "collectible_xp_orb",
+      "RewardType": "XP",
+      "RewardAmount": 15,
+      "AnimationName": "collectible_pulse",
+      "PickupSoundName": "sfx_collect_xp"
+    }
+  ]
+}

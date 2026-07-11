@@ -1,0 +1,12 @@
+{
+  "ThemeId": "Space",
+  "BackgroundSpritePath": "Textures/Backgrounds/Space",
+  "AmbientParticlePreset": "Stars",
+  "HudColorHex": "#3B2E7E",
+  "MapColorHex": "#5C4CB0",
+  "NodeStyle": "space",
+  "BoardAccentColorHex": "#1A1435",
+  "VictoryThemeMusicId": "victory_space",
+  "FailureThemeMusicId": "failure_space",
+  "MusicId": "music_space"
+}

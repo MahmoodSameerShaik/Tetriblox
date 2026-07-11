@@ -1,0 +1,126 @@
+{
+  "Id": "level_7_11",
+  "WorldId": "world_7",
+  "DifficultyTier": "Expert",
+  "TimeLimit": 0,
+  "AllowBoostersInLevel": true,
+  "Version": 1,
+  "Metadata": {
+    "Name": "Factory Line 11",
+    "Difficulty": "Expert",
+    "TargetScore": 2640,
+    "Star1Threshold": 1320,
+    "Star2Threshold": 2640,
+    "Star3Threshold": 3960
+  },
+  "BoardConfig": {
+    "Width": 10,
+    "Height": 20,
+    "HiddenRows": 20,
+    "SpawnPosition": {
+      "X": 4,
+      "Y": 20
+    }
+  },
+  "PieceSequence": [],
+  "PlacementLimit": 0,
+  "AllowedPieceTypes": [],
+  "InitialBoard": [
+    {
+      "X": 0,
+      "Y": 0,
+      "Type": "IceBlock",
+      "Integrity": 2,
+      "Direction": "",
+      "Speed": 1,
+      "Interval": 1,
+      "Group": "",
+      "Mode": ""
+    },
+    {
+      "X": 1,
+      "Y": 0,
+      "Type": "IceBlock",
+      "Integrity": 2,
+      "Direction": "",
+      "Speed": 1,
+      "Interval": 1,
+      "Group": "",
+      "Mode": ""
+    },
+    {
+      "X": 2,
+      "Y": 0,
+      "Type": "IceBlock",
+      "Integrity": 2,
+      "Direction": "",
+      "Speed": 1,
+      "Interval": 1,
+      "Group": "",
+      "Mode": ""
+    },
+    {
+      "X": 3,
+      "Y": 0,
+      "Type": "IceBlock",
+      "Integrity": 2,
+      "Direction": "",
+      "Speed": 1,
+      "Interval": 1,
+      "Group": "",
+      "Mode": ""
+    },
+    {
+      "X": 4,
+      "Y": 0,
+      "Type": "IceBlock",
+      "Integrity": 2,
+      "Direction": "",
+      "Speed": 1,
+      "Interval": 1,
+      "Group": "",
+      "Mode": ""
+    },
+    {
+      "X": 2,
+      "Y": 1,
+      "Type": "SwitchTile",
+      "Integrity": 1,
+      "Direction": "",
+      "Speed": 1,
+      "Interval": 1,
+      "Group": "",
+      "Mode": ""
+    }
+  ],
+  "Objectives": [
+    {
+      "Type": "DestroyObstacle",
+      "TargetValue": 5,
+      "TargetItem": "IceBlock"
+    }
+  ],
+  "Boss": {
+    "BossType": "",
+    "MaxHp": 10,
+    "ActionInterval": 3
+  },
+  "EnvironmentModifiers": [],
+  "Triggers": [
+    {
+      "ConditionType": "SwitchActivated",
+      "ConditionVal": 0,
+      "ConditionItem": "",
+      "SwitchX": 2,
+      "SwitchY": 1,
+      "ActionType": "PlayAnimation",
+      "ActionX": 0,
+      "ActionY": 0,
+      "ActionItem": "switch_activated",
+      "ActionVal": 0
+    }
+  ],
+  "MapX": -1,
+  "MapY": -1,
+  "NodeType": "normal"
+}

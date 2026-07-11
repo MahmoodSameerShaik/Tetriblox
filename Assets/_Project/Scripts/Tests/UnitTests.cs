@@ -13,9 +13,14 @@ using Tetriblox.Gameplay.Commands;
 using Tetriblox.LevelValidation.Validation;
 using Tetriblox.Puzzle;
 using Tetriblox.Puzzle.BoardEntities;
+using Tetriblox.Puzzle.Boosters;
+using Tetriblox.Puzzle.Bosses;
+using Tetriblox.Puzzle.Collectibles;
+using Tetriblox.Puzzle.Economy;
 using Tetriblox.Puzzle.Levels;
 using Tetriblox.Puzzle.Objectives;
 using Tetriblox.Puzzle.Obstacles;
+using Tetriblox.Puzzle.Triggers;
 
 namespace Tetriblox.Tests
 {
@@ -794,6 +799,139 @@ namespace Tetriblox.Tests
             Assert.AreEqual(1000, recommendation.RecommendedStar2Threshold);
             Assert.AreEqual(1500, recommendation.RecommendedStar3Threshold);
             Assert.Greater(recommendation.RecommendedPlacementLimit, 0);
+        }
+    }
+
+    [TestFixture]
+    public class Sprint9Phase2CollectiblesAndBossTests
+    {
+        [SetUp]
+        public void Setup()
+        {
+            CollectibleRegistry.ResetForTests();
+        }
+
+        [Test]
+        public void TestCollectibleTilePicksUpRestingBlockAndReportsToBoard()
+        {
+            var logger = new MockLogger();
+            var board = new Board(BoardConfiguration.Default, logger);
+            var tile = new CollectibleTile();
+
+            board.SetCell(new Vector2I(2, 0), new CellState { IsOccupied = true, ObstacleType = "CollectibleTile", Group = "test_collectible" });
+            board.SetCell(new Vector2I(2, 1), new CellState { IsOccupied = true });
+
+            CellState tileCell = board.GetCell(new Vector2I(2, 0));
+            tile.OnTurnFinished(board, new Vector2I(2, 0), ref tileCell);
+
+            Assert.Contains("test_collectible", board.PendingCollectiblePickups);
+            Assert.IsFalse(board.GetCell(new Vector2I(2, 1)).IsOccupied, "Resting block should be consumed on pickup.");
+        }
+
+        [Test]
+        public void TestCollectibleManagerGrantsRewardOnPickup()
+        {
+            var logger = new MockLogger();
+            var eventBus = new MockEventBus();
+            var saveService = new SaveService(logger);
+            saveService.Load();
+            var inventoryService = new InventoryService(saveService, logger);
+            var rewardService = new RewardService(saveService, inventoryService, eventBus, logger);
+
+            CollectibleRegistry.RegisterForTests(new CollectibleDefinition { Id = "test_coin", RewardType = "Coins", RewardAmount = 25 });
+            var manager = new CollectibleManager(eventBus, logger, rewardService);
+
+            int coinsBefore = saveService.CurrentSaveData.Inventory.Coins;
+            eventBus.Publish(new CollectiblePickedEvent("test_coin"));
+
+            Assert.AreEqual(coinsBefore + 25, saveService.CurrentSaveData.Inventory.Coins);
+            manager.Dispose();
+        }
+
+        [Test]
+        public void TestCollectItemsObjectiveTracksMatchingPickupsOnly()
+        {
+            var logger = new MockLogger();
+            var eventBus = new MockEventBus();
+            var board = new Board(BoardConfiguration.Default, logger);
+            var manager = new ObjectiveManager(board, eventBus, logger);
+
+            manager.LoadObjectives(new List<ObjectiveConfig> { new() { Type = "CollectItems", TargetValue = 2, TargetItem = "relic" } });
+
+            eventBus.Publish(new CollectiblePickedEvent("gold_coin")); // Non-matching, should not count
+            Assert.IsFalse(manager.AreAllObjectivesCompleted());
+
+            eventBus.Publish(new CollectiblePickedEvent("relic"));
+            eventBus.Publish(new CollectiblePickedEvent("relic"));
+            Assert.IsTrue(manager.AreAllObjectivesCompleted());
+        }
+
+        [Test]
+        public void TestBossManagerSpawnsBossCoreAndTracksDamageToDefeat()
+        {
+            var logger = new MockLogger();
+            var eventBus = new MockEventBus();
+            var board = new Board(BoardConfiguration.Default, logger);
+            var bossManager = new BossManager(board, eventBus, logger);
+            bossManager.OnSpawnEntityRequired = (type, pos, data) =>
+            {
+                board.SetCell(pos, new CellState { IsOccupied = true, ObstacleType = type, Integrity = data.Integrity });
+            };
+
+            bossManager.LoadBoss(new BossConfig { BossType = "ForestGuardian", MaxHp = 2, ActionInterval = 3 });
+
+            Assert.IsTrue(bossManager.HasActiveBoss);
+            Assert.AreEqual(2, bossManager.Health.MaxHp);
+            Assert.AreEqual(2, bossManager.Health.CurrentHp);
+            Assert.IsTrue(eventBus.DispatchedEvents.Exists(e => e is BossHpChangedEvent hp && hp.CurrentHp == 2 && hp.MaxHp == 2));
+
+            // Simulate damage the same way ObstacleManager reports it
+            eventBus.Publish(new ObstacleDamagedEvent("BossCoreBlock", new Vector2I(4, 19), 1));
+            Assert.AreEqual(1, bossManager.Health.CurrentHp);
+            Assert.IsFalse(bossManager.Health.IsDefeated);
+
+            eventBus.Publish(new ObstacleDamagedEvent("BossCoreBlock", new Vector2I(4, 19), 0));
+            Assert.IsTrue(bossManager.Health.IsDefeated);
+            Assert.IsFalse(bossManager.HasActiveBoss);
+            Assert.IsTrue(eventBus.DispatchedEvents.Exists(e => e is BossDefeatedEvent defeated && defeated.BossType == "ForestGuardian"));
+
+            bossManager.Dispose();
+        }
+
+        [Test]
+        public void TestTriggerSystemForwardsBossHpChangedToUpdateBossHp()
+        {
+            var logger = new MockLogger();
+            var eventBus = new MockEventBus();
+            var board = new Board(BoardConfiguration.Default, logger);
+            var triggerSystem = new Tetriblox.Puzzle.Triggers.TriggerSystem(board, eventBus, logger);
+
+            triggerSystem.LoadTriggers(new List<LevelTriggerConfig>
+            {
+                new() { ConditionType = "BossHpChanged", ConditionVal = 0, ActionType = "WinGame" }
+            }, initialBossHp: 5);
+
+            eventBus.Publish(new BossHpChangedEvent(0, 5));
+
+            Assert.IsTrue(eventBus.DispatchedEvents.Exists(e => e is VictoryEvent),
+                "TriggerSystem should react to BossHpChangedEvent via its existing UpdateBossHp/BossHpChanged evaluation.");
+
+            triggerSystem.Dispose();
+        }
+
+        [TestCase(typeof(ForestGuardianBoss), "ForestGuardian", "WoodBlock")]
+        [TestCase(typeof(IceTitanBoss), "IceTitan", "IceBlock")]
+        [TestCase(typeof(VolcanoBoss), "Volcano", "TntBlock")]
+        [TestCase(typeof(MachineBoss), "Machine", "SteelBlock")]
+        public void TestBossBehaviourSpawnsExpectedTypeOnIntervalOnly(System.Type behaviourType, string expectedBossType, string expectedSpawnType)
+        {
+            var behaviour = (IBossBehaviour)System.Activator.CreateInstance(behaviourType)!;
+
+            Assert.AreEqual(expectedBossType, behaviour.BossType);
+            Assert.IsNull(behaviour.Evaluate(10, 10, turnCount: 1, actionInterval: 3));
+            Assert.IsNull(behaviour.Evaluate(10, 10, turnCount: 2, actionInterval: 3));
+            Assert.AreEqual(expectedSpawnType, behaviour.Evaluate(10, 10, turnCount: 3, actionInterval: 3));
+            Assert.AreEqual(expectedSpawnType, behaviour.Evaluate(10, 10, turnCount: 6, actionInterval: 3));
         }
     }
 }

@@ -36,6 +36,12 @@ namespace Tetriblox.Gameplay.Board
         public List<(Vector2I Position, bool Active)> PendingSwitchStates { get; } = new();
 
         /// <summary>
+        /// Collectible pickups reported by CollectibleTile during a turn dispatch. Same
+        /// drain-and-publish pattern as PendingSwitchStates.
+        /// </summary>
+        public List<string> PendingCollectiblePickups { get; } = new();
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="Board"/> class.
         /// </summary>
         /// <param name="config">The grid dimension configuration.</param>

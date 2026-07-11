@@ -1,0 +1,107 @@
+{
+  "Id": "level_7_25",
+  "WorldId": "world_7",
+  "DifficultyTier": "Boss",
+  "TimeLimit": 0,
+  "AllowBoostersInLevel": true,
+  "Version": 1,
+  "Metadata": {
+    "Name": "Boss Stage: Factory Line Core",
+    "Difficulty": "Boss",
+    "TargetScore": 3200,
+    "Star1Threshold": 1600,
+    "Star2Threshold": 3200,
+    "Star3Threshold": 4800
+  },
+  "BoardConfig": {
+    "Width": 10,
+    "Height": 20,
+    "HiddenRows": 20,
+    "SpawnPosition": {
+      "X": 4,
+      "Y": 20
+    }
+  },
+  "PieceSequence": [],
+  "PlacementLimit": 0,
+  "AllowedPieceTypes": [],
+  "InitialBoard": [
+    {
+      "X": 1,
+      "Y": 0,
+      "Type": "SteelBlock",
+      "Integrity": 1,
+      "Direction": "",
+      "Speed": 1,
+      "Interval": 1,
+      "Group": "",
+      "Mode": ""
+    },
+    {
+      "X": 8,
+      "Y": 0,
+      "Type": "SteelBlock",
+      "Integrity": 1,
+      "Direction": "",
+      "Speed": 1,
+      "Interval": 1,
+      "Group": "",
+      "Mode": ""
+    },
+    {
+      "X": 3,
+      "Y": 0,
+      "Type": "StarBlock",
+      "Integrity": 1,
+      "Direction": "",
+      "Speed": 1,
+      "Interval": 1,
+      "Group": "",
+      "Mode": ""
+    },
+    {
+      "X": 4,
+      "Y": 0,
+      "Type": "StarBlock",
+      "Integrity": 1,
+      "Direction": "",
+      "Speed": 1,
+      "Interval": 1,
+      "Group": "",
+      "Mode": ""
+    },
+    {
+      "X": 5,
+      "Y": 0,
+      "Type": "StarBlock",
+      "Integrity": 1,
+      "Direction": "",
+      "Speed": 1,
+      "Interval": 1,
+      "Group": "",
+      "Mode": ""
+    }
+  ],
+  "Objectives": [
+    {
+      "Type": "ClearLines",
+      "TargetValue": 16,
+      "TargetItem": ""
+    },
+    {
+      "Type": "CollectStars",
+      "TargetValue": 3,
+      "TargetItem": ""
+    }
+  ],
+  "Boss": {
+    "BossType": "",
+    "MaxHp": 10,
+    "ActionInterval": 3
+  },
+  "EnvironmentModifiers": [],
+  "Triggers": [],
+  "MapX": -1,
+  "MapY": -1,
+  "NodeType": "normal"
+}

@@ -5,6 +5,9 @@ using Tetriblox.Gameplay.Pieces;
 using Tetriblox.Infrastructure.Events;
 using Tetriblox.Infrastructure.Logging;
 using Tetriblox.Puzzle.Boosters;
+using Tetriblox.Puzzle.Bosses;
+using Tetriblox.Puzzle.Collectibles;
+using Tetriblox.Puzzle.Economy;
 using Tetriblox.Puzzle.Environment;
 using Tetriblox.Puzzle.Levels;
 using Tetriblox.Puzzle.Objectives;
@@ -87,11 +90,13 @@ namespace Tetriblox.Puzzle
         public FailureManager Failure { get; }
         public TriggerSystem Triggers { get; }
         public EnvironmentManager Environment { get; }
+        public CollectibleManager Collectibles { get; }
+        public BossManager Bosses { get; }
 
         public LevelDefinition? CurrentLevel { get; private set; }
         public bool IsLevelActive { get; private set; } = false;
 
-        public PuzzleEngine(GameEngine gameEngine, IEventBus eventBus, ITetribloxLogger logger)
+        public PuzzleEngine(GameEngine gameEngine, IEventBus eventBus, ITetribloxLogger logger, RewardService rewardService)
         {
             _gameEngine = gameEngine;
             _eventBus = eventBus;
@@ -104,11 +109,14 @@ namespace Tetriblox.Puzzle
             Failure = new FailureManager(eventBus, logger);
             Triggers = new TriggerSystem(gameEngine.Board, eventBus, logger);
             Environment = new EnvironmentManager(gameEngine.Board, gameEngine, eventBus, logger);
+            Collectibles = new CollectibleManager(eventBus, logger, rewardService);
+            Bosses = new BossManager(gameEngine.Board, eventBus, logger);
 
             // Wire trigger action delegates to real board mutations
             Triggers.OnSpawnEntityRequired = (type, pos, data) => SpawnEntityAt(pos, type, data);
             Triggers.OnRemoveEntityRequired = (type, pos) => _gameEngine.Board.SetCell(pos, CellState.Empty);
             Triggers.OnPlayAnimationRequired = animName => _eventBus.Publish(new PlayAnimationRequestedEvent(animName));
+            Bosses.OnSpawnEntityRequired = (type, pos, data) => SpawnEntityAt(pos, type, data);
 
             // Bind success criteria
             Objectives.OnObjectivesFulfilling += OnObjectivesCleared;
@@ -127,6 +135,8 @@ namespace Tetriblox.Puzzle
             Obstacles.Dispose();
             Triggers.Dispose();
             Environment.Dispose();
+            Collectibles.Dispose();
+            Bosses.Dispose();
             _eventBus.Unsubscribe<FailureEvent>(OnEngineFailure);
         }
 
@@ -151,6 +161,10 @@ namespace Tetriblox.Puzzle
             // Load triggers and environmental modifiers
             Triggers.LoadTriggers(level.Triggers, level.Boss?.MaxHp ?? 0);
             Environment.LoadModifiers(level.EnvironmentModifiers);
+
+            // Spawn the boss (if any) - after PopulateInitialBoard so it isn't overwritten,
+            // and after Triggers.LoadTriggers so UpdateBossHp's initial state is meaningful.
+            Bosses.LoadBoss(level.Boss);
         }
 
         /// <summary>

@@ -1,0 +1,46 @@
+{
+  "Id": "level_7_02",
+  "WorldId": "world_7",
+  "DifficultyTier": "Hard",
+  "TimeLimit": 0,
+  "AllowBoostersInLevel": true,
+  "Version": 1,
+  "Metadata": {
+    "Name": "Factory Line 2",
+    "Difficulty": "Hard",
+    "TargetScore": 2280,
+    "Star1Threshold": 1140,
+    "Star2Threshold": 2280,
+    "Star3Threshold": 3420
+  },
+  "BoardConfig": {
+    "Width": 10,
+    "Height": 20,
+    "HiddenRows": 20,
+    "SpawnPosition": {
+      "X": 4,
+      "Y": 20
+    }
+  },
+  "PieceSequence": [],
+  "PlacementLimit": 0,
+  "AllowedPieceTypes": [],
+  "InitialBoard": [],
+  "Objectives": [
+    {
+      "Type": "ClearLines",
+      "TargetValue": 8,
+      "TargetItem": ""
+    }
+  ],
+  "Boss": {
+    "BossType": "",
+    "MaxHp": 10,
+    "ActionInterval": 3
+  },
+  "EnvironmentModifiers": [],
+  "Triggers": [],
+  "MapX": -1,
+  "MapY": -1,
+  "NodeType": "normal"
+}

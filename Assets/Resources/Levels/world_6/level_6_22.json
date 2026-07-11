@@ -1,0 +1,74 @@
+{
+  "Id": "level_6_22",
+  "WorldId": "world_6",
+  "DifficultyTier": "Expert",
+  "TimeLimit": 0,
+  "AllowBoostersInLevel": true,
+  "Version": 1,
+  "Metadata": {
+    "Name": "Desert Trial 22",
+    "Difficulty": "Expert",
+    "TargetScore": 2680,
+    "Star1Threshold": 1340,
+    "Star2Threshold": 2680,
+    "Star3Threshold": 4020
+  },
+  "BoardConfig": {
+    "Width": 10,
+    "Height": 20,
+    "HiddenRows": 20,
+    "SpawnPosition": {
+      "X": 4,
+      "Y": 20
+    }
+  },
+  "PieceSequence": [],
+  "PlacementLimit": 0,
+  "AllowedPieceTypes": [],
+  "InitialBoard": [
+    {
+      "X": 3,
+      "Y": 0,
+      "Type": "StarBlock",
+      "Integrity": 1,
+      "Direction": "",
+      "Speed": 1,
+      "Interval": 1,
+      "Group": "",
+      "Mode": ""
+    },
+    {
+      "X": 6,
+      "Y": 0,
+      "Type": "StarBlock",
+      "Integrity": 1,
+      "Direction": "",
+      "Speed": 1,
+      "Interval": 1,
+      "Group": "",
+      "Mode": ""
+    }
+  ],
+  "Objectives": [
+    {
+      "Type": "ClearLines",
+      "TargetValue": 7,
+      "TargetItem": ""
+    },
+    {
+      "Type": "CollectStars",
+      "TargetValue": 2,
+      "TargetItem": ""
+    }
+  ],
+  "Boss": {
+    "BossType": "",
+    "MaxHp": 10,
+    "ActionInterval": 3
+  },
+  "EnvironmentModifiers": [],
+  "Triggers": [],
+  "MapX": -1,
+  "MapY": -1,
+  "NodeType": "normal"
+}

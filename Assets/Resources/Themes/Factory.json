@@ -1,0 +1,12 @@
+{
+  "ThemeId": "Factory",
+  "BackgroundSpritePath": "Textures/Backgrounds/Factory",
+  "AmbientParticlePreset": "Sparks",
+  "HudColorHex": "#6E6E6E",
+  "MapColorHex": "#D97706",
+  "NodeStyle": "factory",
+  "BoardAccentColorHex": "#3A3A3A",
+  "VictoryThemeMusicId": "victory_factory",
+  "FailureThemeMusicId": "failure_factory",
+  "MusicId": "music_factory"
+}

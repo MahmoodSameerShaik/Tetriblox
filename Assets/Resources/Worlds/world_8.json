@@ -1,0 +1,34 @@
+{
+  "Version": 1,
+  "WorldId": "world_8",
+  "WorldName": "Stellar Void",
+  "Description": "The final frontier - master every mechanic among the stars.",
+  "ThemeId": "Space",
+  "UnlockRequirement": "world_7",
+  "BossLevelId": "level_8_25",
+  "LevelIds": [
+    "level_8_01", "level_8_02", "level_8_03", "level_8_04", "level_8_05",
+    "level_8_06", "level_8_07", "level_8_08", "level_8_09", "level_8_10",
+    "level_8_11", "level_8_12", "level_8_13", "level_8_14", "level_8_15",
+    "level_8_16", "level_8_17", "level_8_18", "level_8_19", "level_8_20",
+    "level_8_21", "level_8_22", "level_8_23", "level_8_24", "level_8_25"
+  ],
+  "RewardCoins": 3000,
+  "RewardGems": 250,
+  "MusicId": "music_space",
+  "BackgroundSpritePath": "Textures/Backgrounds/Space",
+  "ObstacleSet": ["StarBlock", "WoodBlock", "LockedBlock", "KeyBlock", "IceBlock", "StoneBlock", "BombBlock", "SteelBlock"],
+  "AvailableMechanics": ["SwitchTile", "PortalTile", "ConveyorTile", "CrateBlock", "LaserTile", "TntBlock"],
+  "Collectibles": [],
+  "DifficultyCurve": { "StartDifficulty": 8, "EndDifficulty": 10, "CurveType": "EaseIn" },
+  "RewardTable": [
+    { "FromLevelIndex": 1, "ToLevelIndex": 25, "Coins": 3000, "Gems": 250, "Xp": 250 }
+  ],
+  "LoadingTips": [
+    "Portals across the void connect distant sectors instantly - find the matching pair.",
+    "Lasers fire across the vacuum without warning. Watch their configured direction.",
+    "This is the final trial - every mechanic you've mastered will be tested at once."
+  ],
+  "WorldIntroText": "Beyond the factory gates lies nothing but stars - and everything you've learned.",
+  "WorldOutroText": "The void falls silent. You have mastered every corner of Tetriblox... for now."
+}
