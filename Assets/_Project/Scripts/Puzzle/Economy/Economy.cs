@@ -1,4 +1,5 @@
 using System;
+using Tetriblox.Infrastructure;
 using Tetriblox.Infrastructure.Logging;
 using Tetriblox.Services.Save;
 
@@ -86,21 +87,24 @@ namespace Tetriblox.Puzzle.Economy
         private readonly CoinManager _coinManager;
         private readonly GemManager _gemManager;
         private readonly ITetribloxLogger _logger;
+        private readonly GameConfiguration _config;
 
-        public RewardManager(CoinManager coin, GemManager gem, ITetribloxLogger logger)
+        public RewardManager(CoinManager coin, GemManager gem, ITetribloxLogger logger, GameConfiguration config)
         {
             _coinManager = coin;
             _gemManager = gem;
             _logger = logger;
+            _config = config;
         }
 
         /// <summary>
-        /// Grants level victory payouts based on completed ratings.
+        /// Grants level victory payouts based on completed ratings. Reads per-star rates from
+        /// GameConfiguration so balancing tools have a single source of truth to recommend against.
         /// </summary>
         public void GrantLevelCompletionRewards(int starsEarned)
         {
-            int baseCoins = 50 * starsEarned;
-            int baseGems = 2 * starsEarned;
+            int baseCoins = _config.RewardCoinsPerStar * starsEarned;
+            int baseGems = _config.RewardGemsPerStar * starsEarned;
 
             _logger.Log(LogSeverity.Info, $"Granting level completion rewards. Stars: {starsEarned}", "ECONOMY");
             _coinManager.AddCoins(baseCoins);

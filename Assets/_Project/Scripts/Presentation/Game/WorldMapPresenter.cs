@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
@@ -285,7 +286,8 @@ namespace Tetriblox.Presentation.Game
             }
 
             // ── Right World Arrow (next to world name) ──
-            if (world < 5)
+            int totalWorldCount = FindFirstObjectByType<Bootstrapper>()?.Container.Resolve<WorldLoader>()?.WorldCount ?? world;
+            if (world < totalWorldCount)
             {
                 int maxUnlockedWorld = saveData.Progress.MaxUnlockedWorld;
                 bool isNextWorldLocked = (world + 1) > maxUnlockedWorld;
@@ -1239,11 +1241,17 @@ namespace Tetriblox.Presentation.Game
         {
             if (_saveService == null) return;
             var saveData = _saveService.CurrentSaveData;
-            saveData.Progress.MaxUnlockedLevel = 125;
-            saveData.Progress.MaxUnlockedWorld = 5;
+
+            var worldLoader = FindFirstObjectByType<Bootstrapper>()?.Container.Resolve<WorldLoader>();
+            var allWorlds = worldLoader?.GetAllWorlds().ToList() ?? new List<WorldDefinition>();
+            int totalWorlds = allWorlds.Count > 0 ? allWorlds.Count : 5;
+            int totalLevels = allWorlds.Count > 0 ? allWorlds.Sum(w => w.LevelIds.Count) : 125;
+
+            saveData.Progress.MaxUnlockedLevel = totalLevels;
+            saveData.Progress.MaxUnlockedWorld = totalWorlds;
             saveData.Inventory.Keys = 10;
             _saveService.Save();
-            Debug.Log("[ADMIN] Unlocked all 125 levels, all 5 worlds, and refilled keys.");
+            Debug.Log($"[ADMIN] Unlocked all {totalLevels} levels, all {totalWorlds} worlds, and refilled keys.");
             SceneManager.LoadScene("WorldMap");
         }
 

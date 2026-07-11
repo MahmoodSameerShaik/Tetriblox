@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
@@ -444,7 +445,8 @@ namespace Tetriblox.Presentation.Game
                 record.TotalBoostersUsed += (_undoCount + _hintCount);
 
                 int nextLevelNum = levelNum + 1;
-                if (nextLevelNum > saveData.Progress.MaxUnlockedLevel && nextLevelNum <= 125)
+                int totalLevelCount = _worldLoader?.GetAllWorlds().Sum(w => w.LevelIds.Count) ?? 125;
+                if (nextLevelNum > saveData.Progress.MaxUnlockedLevel && nextLevelNum <= totalLevelCount)
                 {
                     saveData.Progress.MaxUnlockedLevel = nextLevelNum;
                 }
@@ -575,10 +577,14 @@ namespace Tetriblox.Presentation.Game
                 {
                     if (_saveService != null)
                     {
-                        _saveService.CurrentSaveData.Progress.MaxUnlockedLevel = 125;
-                        _saveService.CurrentSaveData.Progress.MaxUnlockedWorld = 5;
+                        var allWorlds = _worldLoader?.GetAllWorlds().ToList() ?? new List<WorldDefinition>();
+                        int totalWorlds = allWorlds.Count > 0 ? allWorlds.Count : 5;
+                        int totalLevels = allWorlds.Count > 0 ? allWorlds.Sum(w => w.LevelIds.Count) : 125;
+
+                        _saveService.CurrentSaveData.Progress.MaxUnlockedLevel = totalLevels;
+                        _saveService.CurrentSaveData.Progress.MaxUnlockedWorld = totalWorlds;
                         _saveService.Save();
-                        _logger?.Log(LogSeverity.Info, "[ADMIN] Unlocked all 125 levels and all 5 worlds.", "ADMIN");
+                        _logger?.Log(LogSeverity.Info, $"[ADMIN] Unlocked all {totalLevels} levels and all {totalWorlds} worlds.", "ADMIN");
                     }
                 }
                 if (UnityEngine.Input.GetKeyDown(KeyCode.J))
@@ -586,7 +592,8 @@ namespace Tetriblox.Presentation.Game
                     if (_saveService != null)
                     {
                         var progress = _saveService.CurrentSaveData.Progress;
-                        progress.CurrentWorld = (progress.CurrentWorld % 5) + 1;
+                        int totalWorlds = _worldLoader?.GetAllWorlds().Count() ?? 5;
+                        progress.CurrentWorld = (progress.CurrentWorld % totalWorlds) + 1;
                         _saveService.Save();
                         _logger?.Log(LogSeverity.Info, $"[ADMIN] Jumped to World {progress.CurrentWorld}.", "ADMIN");
                         UnityEngine.SceneManagement.SceneManager.LoadScene("WorldMap");

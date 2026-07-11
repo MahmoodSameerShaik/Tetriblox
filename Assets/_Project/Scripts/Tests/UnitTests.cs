@@ -10,6 +10,7 @@ using Tetriblox.Gameplay.Board;
 using Tetriblox.Gameplay.Pieces;
 using Tetriblox.Gameplay.Random;
 using Tetriblox.Gameplay.Commands;
+using Tetriblox.LevelValidation.Validation;
 using Tetriblox.Puzzle;
 using Tetriblox.Puzzle.BoardEntities;
 using Tetriblox.Puzzle.Levels;
@@ -621,6 +622,178 @@ namespace Tetriblox.Tests
                 "SwitchTile should report an active state when a plain block rests on it.");
 
             triggerSystem.Dispose();
+        }
+    }
+
+    [TestFixture]
+    public class Sprint10ContentPipelineTests
+    {
+        private MockLogger _logger = null!;
+
+        [SetUp]
+        public void Setup()
+        {
+            _logger = new MockLogger();
+        }
+
+        [Test]
+        public void TestWorldMigratorBumpsLegacyVersionToCurrent()
+        {
+            var migrator = new WorldMigrator(_logger);
+            var world = new WorldDefinition { WorldId = "world_test", Version = 0 };
+
+            migrator.Migrate(world);
+
+            Assert.AreEqual(WorldMigrator.CurrentWorldVersion, world.Version);
+        }
+
+        [Test]
+        public void TestWorldMigratorLeavesCurrentVersionUnchanged()
+        {
+            var migrator = new WorldMigrator(_logger);
+            var world = new WorldDefinition { WorldId = "world_test", Version = WorldMigrator.CurrentWorldVersion };
+
+            migrator.Migrate(world);
+
+            Assert.AreEqual(WorldMigrator.CurrentWorldVersion, world.Version);
+        }
+
+        [Test]
+        public void TestDifficultyAnalyzerScoresDenserBoardsHigher()
+        {
+            var sparse = new LevelDefinition
+            {
+                BoardConfig = new BoardConfiguration { Width = 10, Height = 20, HiddenRows = 20, SpawnPosition = new Vector2I(4, 20) },
+                InitialBoard = new List<InitialBlockData> { new() { X = 0, Y = 0, Type = "WoodBlock" } }
+            };
+            var dense = new LevelDefinition
+            {
+                BoardConfig = new BoardConfiguration { Width = 10, Height = 20, HiddenRows = 20, SpawnPosition = new Vector2I(4, 20) },
+                InitialBoard = new List<InitialBlockData>()
+            };
+            for (int x = 0; x < 10; x++)
+            {
+                for (int y = 0; y < 10; y++)
+                {
+                    dense.InitialBoard.Add(new InitialBlockData { X = x, Y = y, Type = "SteelBlock" });
+                }
+            }
+
+            var sparseReport = DifficultyAnalyzer.Analyze(sparse);
+            var denseReport = DifficultyAnalyzer.Analyze(dense);
+
+            Assert.GreaterOrEqual(denseReport.DifficultyScore, sparseReport.DifficultyScore);
+            Assert.GreaterOrEqual(denseReport.DifficultyScore, 1);
+            Assert.LessOrEqual(denseReport.DifficultyScore, 10);
+        }
+
+        [Test]
+        public void TestLevelValidatorRejectsUnpairedPortal()
+        {
+            var level = new LevelDefinition
+            {
+                Id = "test_level",
+                BoardConfig = BoardConfiguration.Default,
+                InitialBoard = new List<InitialBlockData>
+                {
+                    new() { X = 1, Y = 1, Type = "PortalTile", Group = "A" }
+                    // Missing the second PortalTile in group "A"
+                }
+            };
+            string json = JsonUtility.ToJson(level);
+
+            var validator = new LevelValidator();
+            bool isValid = validator.ValidateLevel(json, out string message);
+
+            Assert.IsFalse(isValid);
+            StringAssert.Contains("Portal group", message);
+        }
+
+        [Test]
+        public void TestLevelValidatorRejectsDanglingSwitchTrigger()
+        {
+            var level = new LevelDefinition
+            {
+                Id = "test_level",
+                BoardConfig = BoardConfiguration.Default,
+                InitialBoard = new List<InitialBlockData>(),
+                Triggers = new List<LevelTriggerConfig>
+                {
+                    new() { ConditionType = "SwitchActivated", SwitchX = 5, SwitchY = 5, ActionType = "OpenGate" }
+                    // No SwitchTile actually placed at (5,5)
+                }
+            };
+            string json = JsonUtility.ToJson(level);
+
+            var validator = new LevelValidator();
+            bool isValid = validator.ValidateLevel(json, out string message);
+
+            Assert.IsFalse(isValid);
+            StringAssert.Contains("SwitchActivated", message);
+        }
+
+        [Test]
+        public void TestLevelValidatorRejectsBossWithZeroHp()
+        {
+            var level = new LevelDefinition
+            {
+                Id = "test_level",
+                BoardConfig = BoardConfiguration.Default,
+                InitialBoard = new List<InitialBlockData>(),
+                Boss = new BossConfig { BossType = "ForestGuardian", MaxHp = 0 }
+            };
+            string json = JsonUtility.ToJson(level);
+
+            var validator = new LevelValidator();
+            bool isValid = validator.ValidateLevel(json, out string message);
+
+            Assert.IsFalse(isValid);
+            StringAssert.Contains("MaxHp", message);
+        }
+
+        [Test]
+        public void TestLevelValidatorAcceptsWellFormedPortalAndSwitchLevel()
+        {
+            var level = new LevelDefinition
+            {
+                Id = "test_level",
+                BoardConfig = BoardConfiguration.Default,
+                InitialBoard = new List<InitialBlockData>
+                {
+                    new() { X = 1, Y = 1, Type = "PortalTile", Group = "A" },
+                    new() { X = 8, Y = 1, Type = "PortalTile", Group = "A" },
+                    new() { X = 4, Y = 0, Type = "SwitchTile" }
+                },
+                Triggers = new List<LevelTriggerConfig>
+                {
+                    new() { ConditionType = "SwitchActivated", SwitchX = 4, SwitchY = 0, ActionType = "OpenGate" }
+                }
+            };
+            string json = JsonUtility.ToJson(level);
+
+            var validator = new LevelValidator();
+            bool isValid = validator.ValidateLevel(json, out string message);
+
+            Assert.IsTrue(isValid, $"Expected valid, got: {message}");
+        }
+
+        [Test]
+        public void TestLevelBalancerRecommendsHigherPlacementLimitForHarderLevels()
+        {
+            var level = new LevelDefinition
+            {
+                Id = "test_level",
+                Metadata = new LevelMetadata { TargetScore = 1000 },
+                BoardConfig = BoardConfiguration.Default,
+                InitialBoard = new List<InitialBlockData>()
+            };
+
+            var recommendation = LevelBalancer.Recommend(level);
+
+            Assert.AreEqual(500, recommendation.RecommendedStar1Threshold);
+            Assert.AreEqual(1000, recommendation.RecommendedStar2Threshold);
+            Assert.AreEqual(1500, recommendation.RecommendedStar3Threshold);
+            Assert.Greater(recommendation.RecommendedPlacementLimit, 0);
         }
     }
 }

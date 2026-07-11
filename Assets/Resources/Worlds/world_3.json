@@ -1,4 +1,5 @@
 {
+  "Version": 1,
   "WorldId": "world_3",
   "WorldName": "Ancient Ruins",
   "Description": "Decipher puzzle secrets of lost civilizations.",
@@ -13,5 +14,21 @@
     "level_3_21", "level_3_22", "level_3_23", "level_3_24", "level_3_25"
   ],
   "RewardCoins": 350,
-  "RewardGems": 30
+  "RewardGems": 30,
+  "MusicId": "music_ruins",
+  "BackgroundSpritePath": "Textures/Backgrounds/Ruins",
+  "ObstacleSet": ["StarBlock", "WoodBlock", "LockedBlock", "KeyBlock", "IceBlock", "StoneBlock", "BombBlock"],
+  "AvailableMechanics": ["SwitchTile", "PortalTile"],
+  "Collectibles": [],
+  "DifficultyCurve": { "StartDifficulty": 3, "EndDifficulty": 6, "CurveType": "Linear" },
+  "RewardTable": [
+    { "FromLevelIndex": 1, "ToLevelIndex": 25, "Coins": 350, "Gems": 30, "Xp": 100 }
+  ],
+  "LoadingTips": [
+    "Ancient switches unlock gates elsewhere on the board.",
+    "Portals teleport resting blocks to their linked pair - watch the glow color.",
+    "Bomb blocks clear a 3x3 area when destroyed."
+  ],
+  "WorldIntroText": "Dust and mystery cover these ruins. Switches and portals hide the way forward.",
+  "WorldOutroText": "The ruins' final chamber opens. The mountains grow colder from here."
 }

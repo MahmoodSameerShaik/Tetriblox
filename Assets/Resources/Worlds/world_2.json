@@ -1,4 +1,5 @@
 {
+  "Version": 1,
   "WorldId": "world_2",
   "WorldName": "Crystal Caverns",
   "Description": "Descend into the glowing underground mines.",
@@ -13,5 +14,21 @@
     "level_2_21", "level_2_22", "level_2_23", "level_2_24", "level_2_25"
   ],
   "RewardCoins": 200,
-  "RewardGems": 20
+  "RewardGems": 20,
+  "MusicId": "music_crystal",
+  "BackgroundSpritePath": "Textures/Backgrounds/Crystal",
+  "ObstacleSet": ["StarBlock", "WoodBlock", "LockedBlock", "KeyBlock", "IceBlock", "StoneBlock"],
+  "AvailableMechanics": [],
+  "Collectibles": [],
+  "DifficultyCurve": { "StartDifficulty": 2, "EndDifficulty": 4, "CurveType": "Linear" },
+  "RewardTable": [
+    { "FromLevelIndex": 1, "ToLevelIndex": 25, "Coins": 200, "Gems": 20, "Xp": 75 }
+  ],
+  "LoadingTips": [
+    "Ice blocks crack over multiple adjacent line clears before melting.",
+    "Stone blocks take three hits to crumble away.",
+    "Plan ahead - the caverns get narrower as you descend."
+  ],
+  "WorldIntroText": "The Crystal Caverns glitter with danger. Ice and stone will test your patience.",
+  "WorldOutroText": "The caverns fall silent. Ancient ruins beckon beyond the crystal veins."
 }

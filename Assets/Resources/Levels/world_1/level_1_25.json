@@ -63,7 +63,7 @@
     },
     {
       "Type": "CollectStars",
-      "TargetValue": 3,
+      "TargetValue": 2,
       "TargetItem": ""
     }
   ]

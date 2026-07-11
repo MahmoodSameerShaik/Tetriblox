@@ -261,6 +261,6 @@ namespace Tetriblox.Presentation.Theme
             );
         }
 
-        public static int ThemeCount => 5;
+        public static int ThemeCount => _themes.Length;
     }
 }

@@ -1,4 +1,5 @@
 {
+  "Version": 1,
   "WorldId": "world_1",
   "WorldName": "Forest of Beginnings",
   "Description": "The adventure starts here in the green woods.",
@@ -13,5 +14,21 @@
     "level_1_21", "level_1_22", "level_1_23", "level_1_24", "level_1_25"
   ],
   "RewardCoins": 100,
-  "RewardGems": 10
+  "RewardGems": 10,
+  "MusicId": "music_forest",
+  "BackgroundSpritePath": "Textures/Backgrounds/Forest",
+  "ObstacleSet": ["StarBlock", "WoodBlock", "LockedBlock", "KeyBlock"],
+  "AvailableMechanics": [],
+  "Collectibles": [],
+  "DifficultyCurve": { "StartDifficulty": 1, "EndDifficulty": 3, "CurveType": "Linear" },
+  "RewardTable": [
+    { "FromLevelIndex": 1, "ToLevelIndex": 25, "Coins": 100, "Gems": 10, "Xp": 50 }
+  ],
+  "LoadingTips": [
+    "Clear multiple lines at once for bonus combo points.",
+    "Wood blocks shatter instantly when a line clears next to them.",
+    "Locked blocks need a nearby Key block to open."
+  ],
+  "WorldIntroText": "Welcome to the Forest of Beginnings - a gentle introduction to the puzzles ahead.",
+  "WorldOutroText": "The forest guardian has been calmed. Deeper wonders await below."
 }

@@ -1,4 +1,5 @@
 {
+  "Version": 1,
   "WorldId": "world_5",
   "WorldName": "Volcanic Core",
   "Description": "Confront the heat and survive the fire depths.",
@@ -13,5 +14,21 @@
     "level_5_21", "level_5_22", "level_5_23", "level_5_24", "level_5_25"
   ],
   "RewardCoins": 1000,
-  "RewardGems": 100
+  "RewardGems": 100,
+  "MusicId": "music_volcano",
+  "BackgroundSpritePath": "Textures/Backgrounds/Volcano",
+  "ObstacleSet": ["StarBlock", "WoodBlock", "LockedBlock", "KeyBlock", "IceBlock", "StoneBlock", "BombBlock", "SteelBlock"],
+  "AvailableMechanics": ["SwitchTile", "PortalTile", "ConveyorTile", "CrateBlock", "LaserTile", "TntBlock"],
+  "Collectibles": [],
+  "DifficultyCurve": { "StartDifficulty": 5, "EndDifficulty": 9, "CurveType": "EaseIn" },
+  "RewardTable": [
+    { "FromLevelIndex": 1, "ToLevelIndex": 25, "Coins": 1000, "Gems": 100, "Xp": 150 }
+  ],
+  "LoadingTips": [
+    "Lasers fire along their configured direction - time your placements carefully.",
+    "TNT chain-explodes into nearby TNT blocks, but never harms Steel blocks.",
+    "This is the final trial - every mechanic you've learned will be tested."
+  ],
+  "WorldIntroText": "The volcanic core burns with every mechanic you've mastered. Survive the fire depths.",
+  "WorldOutroText": "The fire depths are conquered. Your journey through Tetriblox is complete... for now."
 }

@@ -170,6 +170,50 @@ namespace Tetriblox.LevelValidation.Validation
                     }
                 }
 
+                // 7. Portal pair validation - every PortalTile Group must appear on exactly 2 cells
+                var portalGroupCounts = new Dictionary<string, int>();
+                foreach (var b in level.InitialBoard)
+                {
+                    if (b.Type == "PortalTile" && !string.IsNullOrEmpty(b.Group))
+                    {
+                        portalGroupCounts.TryGetValue(b.Group, out int count);
+                        portalGroupCounts[b.Group] = count + 1;
+                    }
+                }
+                foreach (var kvp in portalGroupCounts)
+                {
+                    if (kvp.Value != 2)
+                    {
+                        errorMessage = $"Portal group '{kvp.Key}' has {kvp.Value} PortalTile(s) - exactly 2 are required for a valid teleport pair.";
+                        return false;
+                    }
+                }
+
+                // 8. Dangling trigger validation - SwitchActivated triggers must reference a real switch
+                if (level.Triggers != null)
+                {
+                    foreach (var trigger in level.Triggers)
+                    {
+                        if (trigger.ConditionType == "SwitchActivated")
+                        {
+                            bool hasMatchingSwitch = level.InitialBoard.Exists(b =>
+                                b.Type == "SwitchTile" && b.X == trigger.SwitchX && b.Y == trigger.SwitchY);
+                            if (!hasMatchingSwitch)
+                            {
+                                errorMessage = $"Trigger condition 'SwitchActivated' at ({trigger.SwitchX}, {trigger.SwitchY}) has no matching SwitchTile in InitialBoard.";
+                                return false;
+                            }
+                        }
+                    }
+                }
+
+                // 9. Boss config sanity - if a boss type is specified, it must have positive HP
+                if (level.Boss != null && !string.IsNullOrEmpty(level.Boss.BossType) && level.Boss.MaxHp <= 0)
+                {
+                    errorMessage = $"Boss '{level.Boss.BossType}' has non-positive MaxHp ({level.Boss.MaxHp}).";
+                    return false;
+                }
+
                 return true;
             }
             catch (Exception ex)

@@ -11,6 +11,9 @@ using Tetriblox.Gameplay.Pieces;
 using Tetriblox.Gameplay.Random;
 using Tetriblox.Infrastructure.Events;
 using Tetriblox.Infrastructure.Logging;
+using System.IO;
+using System.Linq;
+using Tetriblox.LevelValidation.Validation;
 using Tetriblox.Puzzle;
 using Tetriblox.Puzzle.Levels;
 
@@ -164,6 +167,68 @@ namespace Tetriblox.Editor
                 EnvironmentModifiers = new List<string> { "Wind" }
             };
             return level;
+        }
+
+        /// <summary>
+        /// Sprint 10 Phase 1 smoke test: runs LevelValidator + DifficultyAnalyzer against every
+        /// existing world/level on disk (the same code path ContentDashboardWindow uses),
+        /// confirming no exceptions and reporting pass/fail counts.
+        /// </summary>
+        public static void RunSprint10ContentScanSmokeTest()
+        {
+            try
+            {
+                string worldsFolder = Path.Combine(Application.dataPath, "Resources", "Worlds");
+                var worldFiles = Directory.GetFiles(worldsFolder, "world_*.json");
+                var validator = new LevelValidator();
+
+                int totalLevels = 0;
+                int validLevels = 0;
+                int totalWorlds = 0;
+
+                foreach (string worldFile in worldFiles.OrderBy(f => f))
+                {
+                    var world = JsonUtility.FromJson<WorldDefinition>(File.ReadAllText(worldFile));
+                    if (world == null || string.IsNullOrEmpty(world.WorldId)) continue;
+                    totalWorlds++;
+
+                    foreach (string levelId in world.LevelIds)
+                    {
+                        string levelPath = Path.Combine(Application.dataPath, "Resources", "Levels", world.WorldId, $"{levelId}.json");
+                        if (!File.Exists(levelPath))
+                        {
+                            Debug.LogWarning($"VERIFY: {world.WorldId}/{levelId} missing on disk.");
+                            continue;
+                        }
+
+                        totalLevels++;
+                        string json = File.ReadAllText(levelPath);
+                        bool isValid = validator.ValidateLevel(json, out string message);
+                        if (isValid) validLevels++;
+                        else Debug.LogWarning($"VERIFY: {world.WorldId}/{levelId} INVALID - {message}");
+
+                        var level = JsonUtility.FromJson<LevelDefinition>(json);
+                        if (level != null)
+                        {
+                            var report = DifficultyAnalyzer.Analyze(level);
+                            var balance = LevelBalancer.Recommend(level, report);
+                            if (report.DifficultyScore < 1 || report.DifficultyScore > 10)
+                            {
+                                throw new System.Exception($"DifficultyAnalyzer produced out-of-range score {report.DifficultyScore} for {levelId}");
+                            }
+                            _ = balance; // exercised for exceptions, not asserted on
+                        }
+                    }
+                }
+
+                Debug.Log($"VERIFY_RESULT: PASS - scanned {totalWorlds} worlds, {totalLevels} levels ({validLevels} valid), no exceptions.");
+                EditorApplication.Exit(0);
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogError("VERIFY_RESULT: FAIL - exception during Sprint 10 content scan:\n" + ex);
+                EditorApplication.Exit(1);
+            }
         }
     }
 }

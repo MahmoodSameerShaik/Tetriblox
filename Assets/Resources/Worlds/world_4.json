@@ -1,4 +1,5 @@
 {
+  "Version": 1,
   "WorldId": "world_4",
   "WorldName": "Frozen Peaks",
   "Description": "Scale the freezing mountains and survive the cold.",
@@ -13,5 +14,21 @@
     "level_4_21", "level_4_22", "level_4_23", "level_4_24", "level_4_25"
   ],
   "RewardCoins": 500,
-  "RewardGems": 40
+  "RewardGems": 40,
+  "MusicId": "music_frozen",
+  "BackgroundSpritePath": "Textures/Backgrounds/Frozen",
+  "ObstacleSet": ["StarBlock", "WoodBlock", "LockedBlock", "KeyBlock", "IceBlock", "StoneBlock", "BombBlock", "SteelBlock"],
+  "AvailableMechanics": ["SwitchTile", "PortalTile", "ConveyorTile", "CrateBlock"],
+  "Collectibles": [],
+  "DifficultyCurve": { "StartDifficulty": 4, "EndDifficulty": 7, "CurveType": "Linear" },
+  "RewardTable": [
+    { "FromLevelIndex": 1, "ToLevelIndex": 25, "Coins": 500, "Gems": 40, "Xp": 125 }
+  ],
+  "LoadingTips": [
+    "Conveyor belts slide resting blocks in their arrow direction each turn.",
+    "Crates fall like gravity - use them to fill gaps below.",
+    "Steel blocks are indestructible - build around them instead."
+  ],
+  "WorldIntroText": "Icy winds howl across the peaks. Conveyors and crates will keep you moving.",
+  "WorldOutroText": "The summit is conquered. Below, the earth itself begins to burn."
 }
