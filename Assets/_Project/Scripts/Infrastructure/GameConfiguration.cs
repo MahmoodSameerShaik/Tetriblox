@@ -1,4 +1,6 @@
 using System;
+using UnityEngine;
+using Tetriblox.Infrastructure.Logging;
 
 namespace Tetriblox.Infrastructure
 {
@@ -56,5 +58,37 @@ namespace Tetriblox.Infrastructure
             BaseAnimationDuration = 0.25f,
             SwipeThresholdPixels = 40.0f
         };
+
+        /// <summary>
+        /// Loads configuration from Resources/Config/game_config.json, mirroring the Economy
+        /// system's JSON loading pattern. Falls back to <see cref="Default"/> if the asset is
+        /// missing or fails to parse.
+        /// </summary>
+        public static GameConfiguration LoadFromResources(ITetribloxLogger logger)
+        {
+            TextAsset asset = Resources.Load<TextAsset>("Config/game_config");
+            if (asset != null)
+            {
+                try
+                {
+                    GameConfiguration? config = JsonUtility.FromJson<GameConfiguration>(asset.text);
+                    if (config != null)
+                    {
+                        logger.Log(LogSeverity.Info, "Loaded GameConfiguration from Config/game_config.json", "GAME_CONFIG");
+                        return config;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    logger.LogException(ex, "Failed to parse GameConfiguration from game_config.json", "GAME_CONFIG");
+                }
+            }
+            else
+            {
+                logger.Log(LogSeverity.Warning, "GameConfiguration JSON not found at Config/game_config, falling back to defaults.", "GAME_CONFIG");
+            }
+
+            return Default;
+        }
     }
 }

@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using Tetriblox.Infrastructure;
 using Tetriblox.Infrastructure.DI;
 using Tetriblox.Infrastructure.Logging;
@@ -10,8 +11,9 @@ using Tetriblox.Gameplay.Random;
 using Tetriblox.Gameplay;
 using Tetriblox.Puzzle;
 using Tetriblox.Puzzle.Economy;
-using Tetriblox.Puzzle.Powerups;
 using Tetriblox.Presentation.Theme;
+using Tetriblox.Puzzle.Boosters;
+using Tetriblox.Puzzle.Levels;
 
 namespace Tetriblox.Presentation.Game
 {
@@ -53,7 +55,7 @@ namespace Tetriblox.Presentation.Game
 
             // 2. Load Configuration
             logger.Log(LogSeverity.Verbose, "Bootstrapper: Loading configurations.", "BOOT");
-            GameConfiguration config = GameConfiguration.Default; // Stubs loading configuration JSON
+            GameConfiguration config = GameConfiguration.LoadFromResources(logger);
 
             // 3. Register core structures in DI Container
             _container.RegisterInstance(logger);
@@ -78,6 +80,8 @@ namespace Tetriblox.Presentation.Game
             // Gameplay & Puzzle Simulations
             _container.Register<GameEngine, GameEngine>();
             _container.Register<PuzzleEngine, PuzzleEngine>();
+            _container.Register<Tetriblox.Gameplay.ReplayRecorder, Tetriblox.Gameplay.ReplayRecorder>();
+            _container.Register<WorldLoader, WorldLoader>();
 
             // Economy
             _container.Register<CoinManager, CoinManager>();
@@ -86,9 +90,19 @@ namespace Tetriblox.Presentation.Game
             _container.Register<ShopManager, ShopManager>();
             _container.Register<PremiumManager, PremiumManager>();
 
-            // Achievements & Powerups
+            // Sprint 8 Services
+            _container.Register<Tetriblox.Puzzle.Economy.RewardService, Tetriblox.Puzzle.Economy.RewardService>();
+            _container.Register<Tetriblox.Puzzle.Economy.WelcomeBackService, Tetriblox.Puzzle.Economy.WelcomeBackService>();
+            _container.Register<Tetriblox.Puzzle.Economy.ChestManager, Tetriblox.Puzzle.Economy.ChestManager>();
+            _container.Register<Tetriblox.Puzzle.Economy.DailyRewardManager, Tetriblox.Puzzle.Economy.DailyRewardManager>();
+            _container.Register<Tetriblox.Puzzle.Economy.BoosterShopManager, Tetriblox.Puzzle.Economy.BoosterShopManager>();
+            _container.Register<Tetriblox.Puzzle.Missions.AchievementManager, Tetriblox.Puzzle.Missions.AchievementManager>();
+            _container.Register<Tetriblox.Puzzle.Missions.MissionManager, Tetriblox.Puzzle.Missions.MissionManager>();
+
+            // Achievements & Boosters
             _container.Register<AchievementsManager, AchievementsManager>();
-            _container.Register<PowerupManager, PowerupManager>();
+            _container.Register<IInventoryService, InventoryService>();
+            _container.Register<BoosterManager, BoosterManager>();
 
             // 4. Resolve save data and execute migrations
             logger.Log(LogSeverity.Verbose, "Bootstrapper: Load save service progress.", "BOOT");
@@ -101,6 +115,9 @@ namespace Tetriblox.Presentation.Game
 
             // 5. Initialize achievements listener immediately to hook Events
             _container.Resolve<AchievementsManager>();
+            _container.Resolve<Tetriblox.Puzzle.Missions.AchievementManager>();
+            _container.Resolve<Tetriblox.Puzzle.Missions.MissionManager>();
+            _container.Resolve<Tetriblox.Puzzle.Economy.WelcomeBackService>().CheckWelcomeBack();
 
             // 6. Setup Game State Machine
             logger.Log(LogSeverity.Verbose, "Bootstrapper: Registering game states.", "BOOT");
@@ -117,11 +134,15 @@ namespace Tetriblox.Presentation.Game
             _stateMachine.RegisterState(new SettingsState(logger));
             _stateMachine.RegisterState(new StoreState(logger));
 
-            _container.RegisterInstance(_stateMachine);
+            _container.RegisterInstance<IGameStateMachine>(_stateMachine);
+            _container.RegisterInstance<GameStateMachine>((GameStateMachine)_stateMachine);
 
             // 7. Transition to Initial State
             _stateMachine.TransitionTo<BootState>();
-            
+        }
+
+        private void Start()
+        {
             // Execute bootloader scenes sequence
             ExecuteStartupSequence();
         }
@@ -129,8 +150,7 @@ namespace Tetriblox.Presentation.Game
         private void ExecuteStartupSequence()
         {
             _stateMachine?.TransitionTo<SplashState>();
-            // Here, fake a loading delay to splash, then go loading state, then main menu
-            _stateMachine?.TransitionTo<MainMenuState>();
+            SceneManager.LoadScene("Splash");
         }
 
         /// <summary>

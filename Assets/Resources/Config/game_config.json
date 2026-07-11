@@ -1,0 +1,16 @@
+{
+  "Version": 1,
+  "DefaultGravityInterval": 1.0,
+  "LockDelayDuration": 0.5,
+  "MaxLockDelayResets": 15,
+  "KeyRegenerationSeconds": 300,
+  "RewardCoinsPerStar": 50,
+  "RewardGemsPerStar": 2,
+  "SoundVolume": 0.8,
+  "MusicVolume": 0.6,
+  "TargetFrameRate": 60,
+  "EnableVsync": false,
+  "DefaultTheme": "DefaultTheme",
+  "BaseAnimationDuration": 0.25,
+  "SwipeThresholdPixels": 40.0
+}
