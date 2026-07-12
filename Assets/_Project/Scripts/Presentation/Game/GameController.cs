@@ -113,7 +113,7 @@ namespace Tetriblox.Presentation.Game
         // Sprint 6 Booster Framework Fields
         private BoosterManager? _boosterManager;
         private IInventoryService? _inventoryService;
-        private readonly Dictionary<string, (Button Button, Text Text, Image Image)> _boosterButtons = new();
+        private readonly Dictionary<string, (Button Button, Text Text, Image Image, Image Icon)> _boosterButtons = new();
         private bool _isTimerFrozen;
         private float _freezeRemainingTime;
         private int _comboStreak;
@@ -1093,26 +1093,30 @@ namespace Tetriblox.Presentation.Game
                 pauseTxtRt.anchorMax = Vector2.one;
                 pauseTxtRt.sizeDelta = Vector2.zero;
 
-                // 2. Cohesive Unified Stats Panel (Score, Lines, Level, Time)
-                GameObject statsPanel = new GameObject("StatsPanel", typeof(RectTransform), typeof(Image));
-                statsPanel.transform.SetParent(_canvasObj.transform, false);
-                RectTransform statsRt = statsPanel.GetComponent<RectTransform>();
-                statsRt.anchorMin = new Vector2(0.5f, 1f);
-                statsRt.anchorMax = new Vector2(0.5f, 1f);
-                statsRt.pivot = new Vector2(0.5f, 1f);
-                statsRt.anchoredPosition = new Vector2(0, -205);
-                statsRt.sizeDelta = new Vector2(934, 125);
-                UIDesignSystem.StylePrimaryCard(statsPanel.GetComponent<Image>());
+                // 2. Stats row - three individually pilled cards (SCORE/LINES/TIME) instead of one
+                // flat bar with divider lines, matching a more modern stat-badge look.
+                const float statsRowWidth = 934f;
+                const float statsPillGap = 23f;
+                const float statsPillWidth = (statsRowWidth - 2f * statsPillGap) / 3f;
+                const float statsPillHeight = 125f;
 
-                float colWidth = 934f / 3f;
-
-                Text CreateMetricCol(string label, int colIndex, string initialValue)
+                Text CreateMetricPill(string label, int colIndex, string initialValue)
                 {
-                    float centerX = -934f * 0.5f + colIndex * colWidth + colWidth * 0.5f;
+                    float centerX = -statsRowWidth * 0.5f + colIndex * (statsPillWidth + statsPillGap) + statsPillWidth * 0.5f;
+
+                    GameObject pillObj = new GameObject($"StatPill_{label}", typeof(RectTransform), typeof(Image));
+                    pillObj.transform.SetParent(_canvasObj.transform, false);
+                    RectTransform pillRt = pillObj.GetComponent<RectTransform>();
+                    pillRt.anchorMin = new Vector2(0.5f, 1f);
+                    pillRt.anchorMax = new Vector2(0.5f, 1f);
+                    pillRt.pivot = new Vector2(0.5f, 1f);
+                    pillRt.anchoredPosition = new Vector2(centerX, -205);
+                    pillRt.sizeDelta = new Vector2(statsPillWidth, statsPillHeight);
+                    UIDesignSystem.StyleSecondaryCard(pillObj.GetComponent<Image>(), true);
 
                     // Label (top)
                     GameObject lblObj = new GameObject("Label", typeof(RectTransform), typeof(Text));
-                    lblObj.transform.SetParent(statsPanel.transform, false);
+                    lblObj.transform.SetParent(pillObj.transform, false);
                     Text lbl = lblObj.GetComponent<Text>();
                     lbl.text = label;
                     if (colIndex == 2)
@@ -1127,12 +1131,12 @@ namespace Tetriblox.Presentation.Game
                     lblRt.anchorMin = new Vector2(0.5f, 1f);
                     lblRt.anchorMax = new Vector2(0.5f, 1f);
                     lblRt.pivot = new Vector2(0.5f, 1f);
-                    lblRt.anchoredPosition = new Vector2(centerX, -18);
-                    lblRt.sizeDelta = new Vector2(colWidth - 10, 30);
+                    lblRt.anchoredPosition = new Vector2(0, -18);
+                    lblRt.sizeDelta = new Vector2(statsPillWidth - 10, 30);
 
                     // Value (bottom)
                     GameObject valObj = new GameObject("ValueText", typeof(RectTransform), typeof(Text));
-                    valObj.transform.SetParent(statsPanel.transform, false);
+                    valObj.transform.SetParent(pillObj.transform, false);
                     Text valTxt = valObj.GetComponent<Text>();
                     valTxt.text = initialValue;
                     valTxt.font = titleFont;
@@ -1143,35 +1147,22 @@ namespace Tetriblox.Presentation.Game
                     valRt.anchorMin = new Vector2(0.5f, 1f);
                     valRt.anchorMax = new Vector2(0.5f, 1f);
                     valRt.pivot = new Vector2(0.5f, 1f);
-                    valRt.anchoredPosition = new Vector2(centerX, -52);
-                    valRt.sizeDelta = new Vector2(colWidth - 10, 48);
-
-                    // Transparent vertical divider (if not last column)
-                    if (colIndex < 2)
-                    {
-                        GameObject divObj = new GameObject("Divider", typeof(RectTransform), typeof(Image));
-                        divObj.transform.SetParent(statsPanel.transform, false);
-                        Image divImg = divObj.GetComponent<Image>();
-                        divImg.color = new Color(1f, 1f, 1f, 0.08f); // Fine transparent line
-                        RectTransform divRt = divObj.GetComponent<RectTransform>();
-                        divRt.anchorMin = new Vector2(0.5f, 0.5f);
-                        divRt.anchorMax = new Vector2(0.5f, 0.5f);
-                        divRt.pivot = new Vector2(0.5f, 0.5f);
-                        divRt.anchoredPosition = new Vector2(centerX + colWidth * 0.5f, 0);
-                        divRt.sizeDelta = new Vector2(2f, 75f);
-                    }
+                    valRt.anchoredPosition = new Vector2(0, -52);
+                    valRt.sizeDelta = new Vector2(statsPillWidth - 10, 48);
 
                     return valTxt;
                 }
 
-                _scoreText = CreateMetricCol("SCORE", 0, "0");
-                _linesText = CreateMetricCol("LINES", 1, "0");
-                _timeText = CreateMetricCol("TIME", 2, "00:00");
+                _scoreText = CreateMetricPill("SCORE", 0, "0");
+                _linesText = CreateMetricPill("LINES", 1, "0");
+                _timeText = CreateMetricPill("TIME", 2, "00:00");
 
-                // 3. GOALS Card (Below stats bar)
+                // 3. GOALS Card (Below stats bar) - hidden during active play; the Pause overlay's
+                // "STAGE OBJECTIVES" card (fed by the same _lastUiObjectivesText) is the only place
+                // this shows now, keeping the live HUD uncluttered.
                 GameObject goalsPanel = new GameObject("GoalsPanel", typeof(RectTransform), typeof(Image));
                 goalsPanel.transform.SetParent(_canvasObj.transform, false);
-                goalsPanel.SetActive(true); // Visible during gameplay to track objectives
+                goalsPanel.SetActive(false);
                 RectTransform goalsRt = goalsPanel.GetComponent<RectTransform>();
                 goalsRt.anchorMin = new Vector2(0.5f, 1.0f);
                 goalsRt.anchorMax = new Vector2(0.5f, 1.0f);
@@ -1218,8 +1209,19 @@ namespace Tetriblox.Presentation.Game
                 boardFrameRt.anchorMin = new Vector2(0.5f, 0.5f);
                 boardFrameRt.anchorMax = new Vector2(0.5f, 0.5f);
                 boardFrameRt.pivot = new Vector2(0.5f, 0.5f);
-                boardFrameRt.anchoredPosition = new Vector2(-120, -80);
-                boardFrameRt.sizeDelta = new Vector2(690, 1360);
+                // Full vertical budget (1080x1920 reference resolution, canvas center at Y=0):
+                // stat pills' bottom edge sits at Y=630, the control buttons' top edge at Y=-797 -
+                // 1427 units total to divide between this card, the boosters row below it, and
+                // 20px breathing-room gaps on both sides of each (630-(-797) = 1427 =
+                // 20 + 1267(board) + 20 + 100(boosters) + 20). NOTE: the card's HEIGHT here is only
+                // the background visual - the actual rendered grid's size is driven by the card's
+                // WIDTH instead (Align3DPresenters sets CellSize = frameWidth*0.98/10, and this is
+                // a 10x20 grid, so real grid height = frameWidth*1.96). A prior pass shrank only
+                // the height field, leaving the actual grid rendering past the shortened card and
+                // overlapping the boosters row below it - width is what actually controls both
+                // dimensions here.
+                boardFrameRt.anchoredPosition = new Vector2(-120, -24);
+                boardFrameRt.sizeDelta = new Vector2(630, 1267);
                 UIDesignSystem.StyleSecondaryCard(boardFrame.GetComponent<Image>());
 
                 // 5. NEXT Sidebar Panel (Premium Card wrapper holding 2 preview slots)
@@ -1232,7 +1234,7 @@ namespace Tetriblox.Presentation.Game
                 nextCardRt.anchorMin = new Vector2(0.5f, 0.5f);
                 nextCardRt.anchorMax = new Vector2(0.5f, 0.5f);
                 nextCardRt.pivot = new Vector2(0.5f, 0.5f);
-                nextCardRt.anchoredPosition = new Vector2(360, 310);
+                nextCardRt.anchoredPosition = new Vector2(360, 420);
                 nextCardRt.sizeDelta = new Vector2(200, 380);
                 UIDesignSystem.StylePrimaryCard(nextCardObj.GetComponent<Image>());
 
@@ -1262,7 +1264,7 @@ namespace Tetriblox.Presentation.Game
                     nextBoxRt.anchorMin = new Vector2(0.5f, 0.5f);
                     nextBoxRt.anchorMax = new Vector2(0.5f, 0.5f);
                     nextBoxRt.pivot = new Vector2(0.5f, 0.5f);
-                    nextBoxRt.anchoredPosition = new Vector2(360, 390 - n * 160);
+                    nextBoxRt.anchoredPosition = new Vector2(360, 500 - n * 160);
                     nextBoxRt.sizeDelta = new Vector2(140, 140);
                     UIDesignSystem.StyleSecondaryCard(nextBox.GetComponent<Image>());
                 }
@@ -1277,7 +1279,7 @@ namespace Tetriblox.Presentation.Game
                 holdCardRt.anchorMin = new Vector2(0.5f, 0.5f);
                 holdCardRt.anchorMax = new Vector2(0.5f, 0.5f);
                 holdCardRt.pivot = new Vector2(0.5f, 0.5f);
-                holdCardRt.anchoredPosition = new Vector2(360, -140);
+                holdCardRt.anchoredPosition = new Vector2(360, 80);
                 holdCardRt.sizeDelta = new Vector2(200, 220);
                 UIDesignSystem.StylePrimaryCard(holdCardObj.GetComponent<Image>());
 
@@ -1308,14 +1310,15 @@ namespace Tetriblox.Presentation.Game
                 holdBoxRt.anchorMin = new Vector2(0.5f, 0.5f);
                 holdBoxRt.anchorMax = new Vector2(0.5f, 0.5f);
                 holdBoxRt.pivot = new Vector2(0.5f, 0.5f);
-                holdBoxRt.anchoredPosition = new Vector2(360, -180);
+                holdBoxRt.anchoredPosition = new Vector2(360, 40);
                 holdBoxRt.sizeDelta = new Vector2(140, 140);
                 UIDesignSystem.StyleSecondaryCard(holdBox.GetComponent<Image>());
 
                 TouchButtonJuice holdBoxJuice = holdBox.AddComponent<TouchButtonJuice>();
                 holdBoxJuice.OnPressed = () => DispatchCommand(new HoldCommand());
 
-                // 6.5 BOOSTERS Grid Panel (Premium Card wrapper holding 6 booster buttons)
+                // 6.5 BOOSTERS strip - a single horizontal row above the control buttons, instead
+                // of a tall sidebar card competing with Next/Hold for the same vertical space.
                 GameObject boostersCardObj = new GameObject("BoostersCard", typeof(RectTransform), typeof(Image), typeof(Canvas));
                 boostersCardObj.transform.SetParent(_canvasObj.transform, false);
                 Canvas bcCanvas = boostersCardObj.GetComponent<Canvas>();
@@ -1325,72 +1328,67 @@ namespace Tetriblox.Presentation.Game
                 boostersCardRt.anchorMin = new Vector2(0.5f, 0.5f);
                 boostersCardRt.anchorMax = new Vector2(0.5f, 0.5f);
                 boostersCardRt.pivot = new Vector2(0.5f, 0.5f);
-                boostersCardRt.anchoredPosition = new Vector2(360, -450);
-                boostersCardRt.sizeDelta = new Vector2(200, 320);
+                // Y=-727, height=100: board's bottom edge is at -657 (Y=-24, height=1267 -> bottom
+                // = -24-633.5), so this leaves a real ~20px gap above it, and its own bottom edge
+                // (-727-50=-777) leaves a matching ~20px gap above the control buttons' top edge
+                // (-797) - see the full budget comment on BoardFrame above.
+                boostersCardRt.anchoredPosition = new Vector2(0, -727);
+                boostersCardRt.sizeDelta = new Vector2(934, 100);
                 UIDesignSystem.StylePrimaryCard(boostersCardObj.GetComponent<Image>());
 
-                GameObject boostersTitleObj = new GameObject("BoostersTitle", typeof(RectTransform), typeof(Text));
-                boostersTitleObj.transform.SetParent(boostersCardObj.transform, false);
-                Text boostersTitle = boostersTitleObj.GetComponent<Text>();
-                boostersTitle.text = "BOOSTERS";
-                boostersTitle.font = titleFont;
-                boostersTitle.fontSize = 20; // Slightly smaller to fit nicely in header
-                boostersTitle.color = UIDesignSystem.TextAccentCyanColor;
-                boostersTitle.alignment = TextAnchor.MiddleCenter;
-                RectTransform boostersTitleRt = boostersTitleObj.GetComponent<RectTransform>();
-                boostersTitleRt.anchorMin = new Vector2(0.5f, 1f);
-                boostersTitleRt.anchorMax = new Vector2(0.5f, 1f);
-                boostersTitleRt.pivot = new Vector2(0.5f, 1f);
-                boostersTitleRt.anchoredPosition = new Vector2(0, -12);
-                boostersTitleRt.sizeDelta = new Vector2(180, 30);
-
                 string[] boosterIds = { "Undo", "Hammer", "Bomb", "Shuffle", "Freeze", "Hint" };
-                string[] boosterLabels = { "⟲ UNDO", "🔨 HAMMER", "💣 BOMB", "🔀 SHUFFLE", "❄️ FREEZE", "💡 HINT" };
-                
-                int bIndex = 0;
-                for (int row = 0; row < 3; row++)
+                const float boosterBtnW = 140f;
+                const float boosterBtnH = 82f;
+                const float boosterPitch = 150f;
+                float boosterStartX = -boosterPitch * (boosterIds.Length - 1) / 2f;
+
+                for (int i = 0; i < boosterIds.Length; i++)
                 {
-                    for (int col = 0; col < 2; col++)
-                    {
-                        if (bIndex >= boosterIds.Length) break;
-                        string bId = boosterIds[bIndex];
-                        string bLabel = boosterLabels[bIndex];
-                        bIndex++;
+                    string bId = boosterIds[i];
+                    float posX = boosterStartX + i * boosterPitch;
 
-                        float posX = -48f + col * 96f;
-                        float posY = 75f - row * 82f;
+                    GameObject bBtnObj = new GameObject(bId + "Btn", typeof(RectTransform), typeof(Image), typeof(Button));
+                    bBtnObj.transform.SetParent(boostersCardObj.transform, false);
+                    RectTransform bBtnRt = bBtnObj.GetComponent<RectTransform>();
+                    bBtnRt.anchorMin = new Vector2(0.5f, 0.5f);
+                    bBtnRt.anchorMax = new Vector2(0.5f, 0.5f);
+                    bBtnRt.pivot = new Vector2(0.5f, 0.5f);
+                    bBtnRt.anchoredPosition = new Vector2(posX, 0);
+                    bBtnRt.sizeDelta = new Vector2(boosterBtnW, boosterBtnH);
 
-                        GameObject bBtnObj = new GameObject(bId + "Btn", typeof(RectTransform), typeof(Image), typeof(Button));
-                        bBtnObj.transform.SetParent(boostersCardObj.transform, false);
-                        RectTransform bBtnRt = bBtnObj.GetComponent<RectTransform>();
-                        bBtnRt.anchorMin = new Vector2(0.5f, 0.5f);
-                        bBtnRt.anchorMax = new Vector2(0.5f, 0.5f);
-                        bBtnRt.pivot = new Vector2(0.5f, 0.5f);
-                        bBtnRt.anchoredPosition = new Vector2(posX, posY);
-                        bBtnRt.sizeDelta = new Vector2(90, 72);
-                        
-                        Image bImg = bBtnObj.GetComponent<Image>();
-                        UIDesignSystem.StyleSecondaryCard(bImg);
+                    Image bImg = bBtnObj.GetComponent<Image>();
+                    UIDesignSystem.StyleSecondaryCard(bImg);
 
-                        GameObject bTxtObj = new GameObject("Text", typeof(RectTransform), typeof(Text));
-                        bTxtObj.transform.SetParent(bBtnObj.transform, false);
-                        Text bTxt = bTxtObj.GetComponent<Text>();
-                        bTxt.text = $"{bLabel}\n(3)";
-                        bTxt.font = titleFont;
-                        bTxt.fontSize = 11; // Smaller font to fit button size
-                        bTxt.color = Color.white;
-                        bTxt.alignment = TextAnchor.MiddleCenter;
-                        RectTransform bTxtRt = bTxtObj.GetComponent<RectTransform>();
-                        bTxtRt.anchorMin = Vector2.zero;
-                        bTxtRt.anchorMax = Vector2.one;
-                        bTxtRt.sizeDelta = Vector2.zero;
+                    GameObject bIconObj = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+                    bIconObj.transform.SetParent(bBtnObj.transform, false);
+                    Image bIcon = bIconObj.GetComponent<Image>();
+                    bIcon.sprite = GetBoosterIcon(bId);
+                    bIcon.color = Color.white;
+                    RectTransform bIconRt = bIconObj.GetComponent<RectTransform>();
+                    bIconRt.anchorMin = new Vector2(0.5f, 1f);
+                    bIconRt.anchorMax = new Vector2(0.5f, 1f);
+                    bIconRt.pivot = new Vector2(0.5f, 1f);
+                    bIconRt.anchoredPosition = new Vector2(0, -6);
+                    bIconRt.sizeDelta = new Vector2(34, 34);
 
-                        string capturedId = bId;
-                        TouchButtonJuice bJuice = bBtnObj.AddComponent<TouchButtonJuice>();
-                        bJuice.OnPressed = () => UseBooster(capturedId);
+                    GameObject bTxtObj = new GameObject("Text", typeof(RectTransform), typeof(Text));
+                    bTxtObj.transform.SetParent(bBtnObj.transform, false);
+                    Text bTxt = bTxtObj.GetComponent<Text>();
+                    bTxt.text = "×3";
+                    bTxt.font = titleFont;
+                    bTxt.fontSize = 14;
+                    bTxt.color = Color.white;
+                    bTxt.alignment = TextAnchor.MiddleCenter;
+                    RectTransform bTxtRt = bTxtObj.GetComponent<RectTransform>();
+                    bTxtRt.anchorMin = new Vector2(0f, 0f);
+                    bTxtRt.anchorMax = new Vector2(1f, 0.32f);
+                    bTxtRt.sizeDelta = Vector2.zero;
 
-                        _boosterButtons[bId] = (bBtnObj.GetComponent<Button>(), bTxt, bImg);
-                    }
+                    string capturedId = bId;
+                    TouchButtonJuice bJuice = bBtnObj.AddComponent<TouchButtonJuice>();
+                    bJuice.OnPressed = () => UseBooster(capturedId);
+
+                    _boosterButtons[bId] = (bBtnObj.GetComponent<Button>(), bTxt, bImg, bIcon);
                 }
 
                 // 7. Juicy Touch Control Buttons at bottom
@@ -1461,8 +1459,7 @@ namespace Tetriblox.Presentation.Game
                 boosterRt.sizeDelta = new Vector2(370, 50);
 
                 string[] boosterIds = { "Undo", "Hammer", "Bomb", "Shuffle", "Freeze", "Hint" };
-                string[] boosterLabels = { "⟲ UNDO", "🔨 HAMMER", "💣 BOMB", "🔀 SHUFFLE", "❄️ FREEZE", "💡 HINT" };
-                
+
                 int bIndex = 0;
                 for (int row = 0; row < 3; row++)
                 {
@@ -1470,7 +1467,6 @@ namespace Tetriblox.Presentation.Game
                     {
                         if (bIndex >= boosterIds.Length) break;
                         string bId = boosterIds[bIndex];
-                        string bLabel = boosterLabels[bIndex];
                         bIndex++;
 
                         float posX = 40f + col * 200f;
@@ -1484,28 +1480,40 @@ namespace Tetriblox.Presentation.Game
                         bBtnRt.pivot = new Vector2(0, 1);
                         bBtnRt.anchoredPosition = new Vector2(posX, posY);
                         bBtnRt.sizeDelta = new Vector2(170, 85);
-                        
+
                         Image bImg = bBtnObj.GetComponent<Image>();
                         UIDesignSystem.StyleSecondaryCard(bImg);
+
+                        GameObject bIconObj = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+                        bIconObj.transform.SetParent(bBtnObj.transform, false);
+                        Image bIcon = bIconObj.GetComponent<Image>();
+                        bIcon.sprite = GetBoosterIcon(bId);
+                        bIcon.color = Color.white;
+                        RectTransform bIconRt = bIconObj.GetComponent<RectTransform>();
+                        bIconRt.anchorMin = new Vector2(0.5f, 1f);
+                        bIconRt.anchorMax = new Vector2(0.5f, 1f);
+                        bIconRt.pivot = new Vector2(0.5f, 1f);
+                        bIconRt.anchoredPosition = new Vector2(0, -8);
+                        bIconRt.sizeDelta = new Vector2(38, 38);
 
                         GameObject bTxtObj = new GameObject("Text", typeof(RectTransform), typeof(Text));
                         bTxtObj.transform.SetParent(bBtnObj.transform, false);
                         Text bTxt = bTxtObj.GetComponent<Text>();
-                        bTxt.text = $"{bLabel}\n(3)";
+                        bTxt.text = "×3";
                         bTxt.font = arialFont;
-                        bTxt.fontSize = 18;
+                        bTxt.fontSize = 16;
                         bTxt.color = Color.white;
                         bTxt.alignment = TextAnchor.MiddleCenter;
                         RectTransform bTxtRt = bTxtObj.GetComponent<RectTransform>();
-                        bTxtRt.anchorMin = Vector2.zero;
-                        bTxtRt.anchorMax = Vector2.one;
+                        bTxtRt.anchorMin = new Vector2(0f, 0f);
+                        bTxtRt.anchorMax = new Vector2(1f, 0.3f);
                         bTxtRt.sizeDelta = Vector2.zero;
 
                         string capturedId = bId;
                         TouchButtonJuice bJuice = bBtnObj.AddComponent<TouchButtonJuice>();
                         bJuice.OnPressed = () => UseBooster(capturedId);
 
-                        _boosterButtons[bId] = (bBtnObj.GetComponent<Button>(), bTxt, bImg);
+                        _boosterButtons[bId] = (bBtnObj.GetComponent<Button>(), bTxt, bImg, bIcon);
                     }
                 }
 
@@ -2599,6 +2607,18 @@ namespace Tetriblox.Presentation.Game
             return sprite;
         }
 
+        // The 3D presenter alignment below only needs to keep re-running for a short settle window
+        // after (re)starting or an aspect-ratio change (e.g. device rotation) - Canvas/layout
+        // rebuilds can take a frame or two before RectTransform world corners are reliable, so
+        // retrying every frame for a short while is what makes this self-correcting. Once settled,
+        // nothing here changes again until the aspect does, so continuing forever was wasted work:
+        // up to 7 GameObject.Find() calls (a full scene hierarchy search each) plus RectTransform
+        // corner math, 60+ times a second, for the entire time Gameplay was active - a real,
+        // sustained CPU/thermal cost, dramatically worse still under Rosetta translation.
+        private float _lastSeenAspect = float.NaN;
+        private int _framesAtCurrentAspect;
+        private const int AlignmentSettleFrames = 20; // ~0.33s at 60fps
+
         private void Align3DPresenters()
         {
             var cam = Camera.main;
@@ -2617,6 +2637,15 @@ namespace Tetriblox.Presentation.Game
                 cam.orthographicSize = 12.0f;
                 cam.transform.position = new Vector3(0, 0, -10);
             }
+
+            if (!Mathf.Approximately(aspect, _lastSeenAspect))
+            {
+                _lastSeenAspect = aspect;
+                _framesAtCurrentAspect = 0;
+            }
+
+            if (_framesAtCurrentAspect >= AlignmentSettleFrames) return;
+            _framesAtCurrentAspect++;
 
             GameObject gridObj = GameObject.Find("GridPresenter");
             GameObject holdObj = GameObject.Find("HoldPresenter");
@@ -2905,17 +2934,134 @@ namespace Tetriblox.Presentation.Game
             }
         }
 
+        private static readonly Dictionary<string, Sprite> _boosterIconCache = new();
+
+        /// <summary>Procedural booster icon (white shape on transparent background, tinted via the
+        /// Image component's own color) - replaces the old emoji-in-text buttons, which legacy
+        /// uGUI Text doesn't reliably render across platforms/fonts. Same per-pixel-loop technique
+        /// as BossHealthBarPresenter.GetBossIcon/SettingsPresenter.GetSettingsIcon, no art tool.</summary>
+        private static Sprite GetBoosterIcon(string boosterId)
+        {
+            if (_boosterIconCache.TryGetValue(boosterId, out Sprite cached)) return cached;
+
+            const int size = 48;
+            Texture2D tex = new Texture2D(size, size);
+            for (int x = 0; x < size; x++)
+                for (int y = 0; y < size; y++)
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, 0f));
+
+            Vector2 c = new Vector2(size / 2f, size / 2f);
+
+            switch (boosterId)
+            {
+                case "Undo":
+                    // Partial ring (270°) with a small arrowhead notch at the open end.
+                    for (int x = 0; x < size; x++)
+                    {
+                        for (int y = 0; y < size; y++)
+                        {
+                            float dist = Vector2.Distance(new Vector2(x, y), c);
+                            if (dist < size * 0.28f || dist > size * 0.42f) continue;
+                            float angle = Mathf.Atan2(y - c.y, x - c.x) * Mathf.Rad2Deg;
+                            if (angle < 0) angle += 360f;
+                            if (angle >= 60f && angle <= 330f) tex.SetPixel(x, y, Color.white);
+                        }
+                    }
+                    // Arrowhead near the gap's start (angle ~330-360).
+                    for (int x = 0; x < size; x++)
+                        for (int y = 0; y < size; y++)
+                            if (Vector2.Distance(new Vector2(x, y), c + new Vector2(size * 0.30f, -size * 0.10f)) < size * 0.10f)
+                                tex.SetPixel(x, y, Color.white);
+                    break;
+
+                case "Hammer":
+                    // Horizontal head near the top, vertical handle below it.
+                    for (int x = 0; x < size; x++)
+                        for (int y = 0; y < size; y++)
+                        {
+                            bool inHead = x >= size * 0.18f && x <= size * 0.82f && y >= size * 0.62f && y <= size * 0.85f;
+                            bool inHandle = x >= size * 0.42f && x <= size * 0.58f && y >= size * 0.10f && y <= size * 0.65f;
+                            if (inHead || inHandle) tex.SetPixel(x, y, Color.white);
+                        }
+                    break;
+
+                case "Bomb":
+                    // Filled circle body plus a short diagonal fuse with a spark tip.
+                    for (int x = 0; x < size; x++)
+                        for (int y = 0; y < size; y++)
+                            if (Vector2.Distance(new Vector2(x, y), c + new Vector2(0, -size * 0.06f)) < size * 0.34f)
+                                tex.SetPixel(x, y, Color.white);
+                    for (int i = 0; i < 10; i++)
+                    {
+                        int fx = Mathf.RoundToInt(c.x + size * 0.20f + i * 0.9f);
+                        int fy = Mathf.RoundToInt(c.y + size * 0.30f + i * 0.9f);
+                        if (fx >= 0 && fx < size && fy >= 0 && fy < size) tex.SetPixel(fx, fy, Color.white);
+                    }
+                    for (int x = 0; x < size; x++)
+                        for (int y = 0; y < size; y++)
+                            if (Vector2.Distance(new Vector2(x, y), c + new Vector2(size * 0.30f, size * 0.38f)) < size * 0.08f)
+                                tex.SetPixel(x, y, Color.white);
+                    break;
+
+                case "Shuffle":
+                    // Two crossing diagonal bars.
+                    for (int x = 0; x < size; x++)
+                        for (int y = 0; y < size; y++)
+                        {
+                            float da = Mathf.Abs((x - y));
+                            float db = Mathf.Abs((size - 1 - x) - y);
+                            if (da < size * 0.09f || db < size * 0.09f)
+                            {
+                                if (x > size * 0.1f && x < size * 0.9f && y > size * 0.1f && y < size * 0.9f)
+                                    tex.SetPixel(x, y, Color.white);
+                            }
+                        }
+                    break;
+
+                case "Freeze":
+                    // Six-spoke snowflake (asterisk of 3 lines through the center).
+                    for (int x = 0; x < size; x++)
+                    {
+                        for (int y = 0; y < size; y++)
+                        {
+                            Vector2 p = new Vector2(x, y) - c;
+                            float dist = p.magnitude;
+                            if (dist > size * 0.42f) continue;
+                            float angle = Mathf.Atan2(p.y, p.x) * Mathf.Rad2Deg;
+                            if (angle < 0) angle += 180f;
+                            float mod = angle % 60f;
+                            if (mod < 6f || mod > 54f) tex.SetPixel(x, y, Color.white);
+                        }
+                    }
+                    break;
+
+                case "Hint":
+                    // Lightbulb: circular bulb over a small rectangular base.
+                    for (int x = 0; x < size; x++)
+                        for (int y = 0; y < size; y++)
+                        {
+                            bool inBulb = Vector2.Distance(new Vector2(x, y), c + new Vector2(0, size * 0.06f)) < size * 0.28f;
+                            bool inBase = x >= size * 0.38f && x <= size * 0.62f && y >= size * 0.12f && y <= size * 0.26f;
+                            if (inBulb || inBase) tex.SetPixel(x, y, Color.white);
+                        }
+                    break;
+            }
+
+            tex.Apply();
+            Sprite sprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+            _boosterIconCache[boosterId] = sprite;
+            return sprite;
+        }
+
         private void UpdateBoosterPresenterState()
         {
             if (_inventoryService == null || _boosterManager == null) return;
 
             string[] boosterIds = { "Undo", "Hammer", "Bomb", "Shuffle", "Freeze", "Hint" };
-            string[] boosterLabels = { "⟲ UNDO", "🔨 HAMMER", "💣 BOMB", "🔀 SHUFFLE", "❄️ FREEZE", "💡 HINT" };
 
             for (int i = 0; i < boosterIds.Length; i++)
             {
                 string bId = boosterIds[i];
-                string label = boosterLabels[i];
 
                 if (!_boosterButtons.TryGetValue(bId, out var widget)) continue;
 
@@ -2929,14 +3075,16 @@ namespace Tetriblox.Presentation.Game
 
                 if (!isUnlocked)
                 {
-                    widget.Text.text = $"{label}\nLocked Lvl {def?.UnlockStage}";
+                    widget.Text.text = $"Lvl {def?.UnlockStage}";
                     widget.Image.color = new Color(0.12f, 0.13f, 0.19f, 0.4f);
+                    widget.Icon.color = new Color(1f, 1f, 1f, 0.35f);
                     widget.Button.interactable = false;
                 }
                 else if (count <= 0)
                 {
-                    widget.Text.text = $"{label}\nBuy ({def?.CoinCost}c)";
+                    widget.Text.text = $"{def?.CoinCost}c";
                     widget.Image.color = new Color(0.24f, 0.16f, 0.22f, 0.95f);
+                    widget.Icon.color = UIDesignSystem.TextAccentGoldColor;
                     widget.Button.interactable = true;
                 }
                 else if (_boosterManager.ActiveBoosterId == bId)
@@ -2944,18 +3092,21 @@ namespace Tetriblox.Presentation.Game
                     if (_boosterManager.IsTargetMode)
                     {
                         widget.Image.color = new Color(0.13f, 0.77f, 0.87f, 0.95f);
-                        widget.Text.text = "TARGETING";
+                        widget.Icon.color = Color.white;
+                        widget.Text.text = "ACTIVE";
                     }
                     else
                     {
                         widget.Image.color = new Color(0.39f, 0.40f, 0.95f, 0.85f);
-                        widget.Text.text = $"{label}\nOwned ×{count}";
+                        widget.Icon.color = Color.white;
+                        widget.Text.text = $"×{count}";
                     }
                 }
                 else
                 {
-                    widget.Text.text = $"{label}\nOwned ×{count}";
+                    widget.Text.text = $"×{count}";
                     widget.Image.color = UIDesignSystem.SecondaryCardColor;
+                    widget.Icon.color = Color.white;
                     widget.Button.interactable = true;
                 }
             }

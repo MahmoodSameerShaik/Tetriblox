@@ -4,9 +4,10 @@ using UnityEngine.UI;
 namespace Tetriblox.Presentation.Diagnostics
 {
     /// <summary>
-    /// Debug-only FPS/frame-time/memory overlay. Only builds its UI (and stays active) in the
-    /// Unity Editor, development builds, or when explicitly force-shown via the admin panel -
-    /// never appears in a release build.
+    /// Debug-only FPS/frame-time/memory overlay. Always built (cheap, and lets ForceVisible take
+    /// effect the moment it's toggled) but hidden by default - only visible when explicitly
+    /// force-shown via the admin panel, not just because the app happens to be running in the
+    /// Editor or a development build.
     /// </summary>
     public class PerformanceMonitor : MonoBehaviour
     {
@@ -45,10 +46,9 @@ namespace Tetriblox.Presentation.Diagnostics
 
         private void ApplyVisibility()
         {
-            bool shouldShow = ForceVisible || Debug.isDebugBuild || Application.isEditor;
             if (_displayText != null)
             {
-                _displayText.transform.parent.gameObject.SetActive(shouldShow);
+                _displayText.transform.parent.gameObject.SetActive(ForceVisible);
             }
         }
 

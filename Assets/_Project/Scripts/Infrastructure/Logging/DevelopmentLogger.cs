@@ -8,9 +8,17 @@ namespace Tetriblox.Infrastructure.Logging
     /// </summary>
     public class DevelopmentLogger : ITetribloxLogger
     {
+        /// <summary>Minimum severity actually printed to the Console - Verbose-level noise (every
+        /// SFX/haptic trigger, every state Enter/Exit) still gets the full detail written to disk
+        /// via FileLogger regardless of this, it just no longer floods the Console during normal
+        /// play. Raise/lower for a deeper debugging session if needed.</summary>
+        public static LogSeverity MinimumConsoleSeverity = LogSeverity.Info;
+
         /// <inheritdoc />
         public void Log(LogSeverity severity, string message, string? context = null)
         {
+            if (severity < MinimumConsoleSeverity) return;
+
             string formatted = FormatLog(severity, message, context);
             switch (severity)
             {

@@ -346,20 +346,6 @@ namespace Tetriblox.Presentation.Game
             CreateWorldSilhouette(bgRoot.transform, _worldTheme.SilhouetteFarColor, height: 9f, yPos: -3f, sortingOrder: -8, driftSpeed: 0.06f);
             CreateWorldSilhouette(bgRoot.transform, _worldTheme.SilhouetteNearColor, height: 6f, yPos: -7f, sortingOrder: -7, driftSpeed: 0.15f);
 
-            // Fog band - a translucent horizontal strip.
-            GameObject fogObj = new GameObject("FogBand", typeof(SpriteRenderer));
-            fogObj.transform.SetParent(bgRoot.transform, false);
-            fogObj.transform.localPosition = new Vector3(0f, 1f, 0.5f);
-            SpriteRenderer fogSr = fogObj.GetComponent<SpriteRenderer>();
-            Texture2D fogTex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-            Color fogColor = _worldTheme.FogColor;
-            fogColor.a = _worldTheme.FogAlpha;
-            for (int x = 0; x < 2; x++) for (int y = 0; y < 2; y++) fogTex.SetPixel(x, y, fogColor);
-            fogTex.Apply();
-            fogSr.sprite = Sprite.Create(fogTex, new Rect(0, 0, 2, 2), new Vector2(0.5f, 0.5f), 1f);
-            fogSr.sortingOrder = -6;
-            fogObj.transform.localScale = new Vector3(50f, 4f, 1f);
-
             // Ambient lighting tint - a faint full-screen wash of the world's atmosphere color,
             // sitting just behind the grid so each world reads with a subtly different "mood"
             // (Part 10 theme override) without touching the block sprites themselves.
