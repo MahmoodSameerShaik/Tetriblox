@@ -32,8 +32,8 @@ namespace Tetriblox.Presentation.Game
 
         private DailyRewardManager? _manager;
         private ISaveService? _saveService;
-        private Font? _titleFont;
-        private Font? _bodyFont;
+        private Font _titleFont = null!;
+        private Font _bodyFont = null!;
         private GameObject? _gridContainer;
         private Button? _claimBtn;
         private Text? _claimBtnTxt;
@@ -164,7 +164,6 @@ namespace Tetriblox.Presentation.Game
             float cardW = 190f;
             float cardH = 260f;
             float spacingX = 25f;
-            float spacingY = 30f;
 
             // Day 1 to 4 (Top row, y = 140)
             float startX4 = -1.5f * (cardW + spacingX);

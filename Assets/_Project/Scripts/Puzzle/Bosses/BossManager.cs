@@ -15,10 +15,15 @@ namespace Tetriblox.Puzzle.Bosses
     {
         public int CurrentHp { get; }
         public int MaxHp { get; }
-        public BossHpChangedEvent(int currentHp, int maxHp)
+
+        /// <summary>Empty for older callers - only BossManager's own publishes populate this.</summary>
+        public string BossType { get; }
+
+        public BossHpChangedEvent(int currentHp, int maxHp, string bossType = "")
         {
             CurrentHp = currentHp;
             MaxHp = maxHp;
+            BossType = bossType;
         }
     }
 
@@ -105,7 +110,7 @@ namespace Tetriblox.Puzzle.Bosses
             }
 
             _logger.Log(LogSeverity.Info, $"Boss '{bossConfig.BossType}' spawned with {maxHp} HP.", "BOSS");
-            _eventBus.Publish(new BossHpChangedEvent(_health.CurrentHp, _health.MaxHp));
+            _eventBus.Publish(new BossHpChangedEvent(_health.CurrentHp, _health.MaxHp, bossConfig.BossType));
         }
 
         private void OnTurnFinished(TurnFinishedEvent evt)
@@ -148,7 +153,7 @@ namespace Tetriblox.Puzzle.Bosses
             if (!_hasActiveBoss || evt.ObstacleType != "BossCoreBlock") return;
 
             _health.SetCurrentHp(evt.NewIntegrity);
-            _eventBus.Publish(new BossHpChangedEvent(_health.CurrentHp, _health.MaxHp));
+            _eventBus.Publish(new BossHpChangedEvent(_health.CurrentHp, _health.MaxHp, _behaviour?.BossType ?? string.Empty));
 
             if (_health.IsDefeated)
             {

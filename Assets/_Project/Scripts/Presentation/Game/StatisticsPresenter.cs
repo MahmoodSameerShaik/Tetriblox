@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using Tetriblox.Presentation.Animations;
@@ -108,27 +110,65 @@ namespace Tetriblox.Presentation.Game
             listObj.transform.SetParent(transform, false);
             RectTransform listRt = listObj.GetComponent<RectTransform>();
             listRt.anchoredPosition = new Vector2(0, -60);
-            listRt.sizeDelta = new Vector2(900, 500);
+            listRt.sizeDelta = new Vector2(900, 840);
 
             GridLayoutGroup layout = listObj.GetComponent<GridLayoutGroup>();
             layout.cellSize = new Vector2(400, 100);
             layout.spacing = new Vector2(40, 20);
             layout.childAlignment = TextAnchor.MiddleCenter;
 
-            // Generate items
-            CreateStatCell(listObj.transform, "LEVELS WON", stats.TotalLevelsWon.ToString(), bodyFont);
-            CreateStatCell(listObj.transform, "TOTAL ATTEMPTS", stats.GamesPlayed.ToString(), bodyFont);
-            CreateStatCell(listObj.transform, "LINES CLEARED", stats.TotalLinesCleared.ToString(), bodyFont);
-            CreateStatCell(listObj.transform, "BLOCKS PLACED", stats.TotalBlocksPlaced.ToString(), bodyFont);
-            CreateStatCell(listObj.transform, "BOOSTERS USED", (stats.BombsUsed + stats.HammerUsed + stats.HintsUsed + stats.UndoUsed).ToString(), bodyFont);
-            CreateStatCell(listObj.transform, "TOTAL PLAY TIME", FormatTime(stats.TotalPlayTime), bodyFont);
-            CreateStatCell(listObj.transform, "HIGHEST COMBO", stats.HighestCombo.ToString(), bodyFont);
-            CreateStatCell(listObj.transform, "PERFECT WINS", stats.PerfectWins.ToString(), bodyFont);
+            // Sprint 11: derived stats computed here rather than stored redundantly - see
+            // PlayerStatisticsTracker's doc comment for why.
+            var completedLevels = saveData.Progress.CompletedLevels;
+            string avgStarsStr = completedLevels.Count > 0 ? completedLevels.Average(r => r.StarsEarned).ToString("F1") : "—";
 
-            UIAnimation.PopIn(listRt, 0.4f);
+            string favBooster = "—";
+            int maxBoosterUsed = 0;
+            foreach (var b in saveData.Inventory.Boosters)
+            {
+                if (b.Used > maxBoosterUsed) { maxBoosterUsed = b.Used; favBooster = b.BoosterId; }
+            }
+
+            string favWorld = "—";
+            if (completedLevels.Count > 0)
+            {
+                var worldCounts = new Dictionary<string, int>();
+                foreach (var r in completedLevels)
+                {
+                    string[] parts = r.LevelId.Split('_');
+                    if (parts.Length < 2) continue;
+                    worldCounts.TryGetValue(parts[1], out int c);
+                    worldCounts[parts[1]] = c + 1;
+                }
+                if (worldCounts.Count > 0)
+                {
+                    favWorld = $"World {worldCounts.OrderByDescending(kv => kv.Value).First().Key}";
+                }
+            }
+
+            string fastestStr = stats.FastestLevelCompletionSeconds >= 0f ? FormatTime(stats.FastestLevelCompletionSeconds) : "—";
+
+            // Sprint 15: staggered per-cell reveal (each card pops in slightly after the last)
+            // instead of the whole grid appearing at once - same technique as the Victory overlay's
+            // staggered star reveal.
+            int cellIndex = 0;
+            CreateStatCell(listObj.transform, "LEVELS WON", stats.TotalLevelsWon.ToString(), bodyFont, cellIndex++);
+            CreateStatCell(listObj.transform, "TOTAL ATTEMPTS", stats.GamesPlayed.ToString(), bodyFont, cellIndex++);
+            CreateStatCell(listObj.transform, "LINES CLEARED", stats.TotalLinesCleared.ToString(), bodyFont, cellIndex++);
+            CreateStatCell(listObj.transform, "BLOCKS PLACED", stats.TotalBlocksPlaced.ToString(), bodyFont, cellIndex++);
+            CreateStatCell(listObj.transform, "BOOSTERS USED", (stats.BombsUsed + stats.HammerUsed + stats.HintsUsed + stats.UndoUsed).ToString(), bodyFont, cellIndex++);
+            CreateStatCell(listObj.transform, "TOTAL PLAY TIME", FormatTime(stats.TotalPlayTime), bodyFont, cellIndex++);
+            CreateStatCell(listObj.transform, "LONGEST COMBO", stats.HighestCombo.ToString(), bodyFont, cellIndex++);
+            CreateStatCell(listObj.transform, "PERFECT WINS", stats.PerfectWins.ToString(), bodyFont, cellIndex++);
+            CreateStatCell(listObj.transform, "BOSS WINS", stats.BossWins.ToString(), bodyFont, cellIndex++);
+            CreateStatCell(listObj.transform, "PERFECT CLEARS", stats.PerfectClears.ToString(), bodyFont, cellIndex++);
+            CreateStatCell(listObj.transform, "FASTEST CLEAR", fastestStr, bodyFont, cellIndex++);
+            CreateStatCell(listObj.transform, "AVERAGE STARS", avgStarsStr, bodyFont, cellIndex++);
+            CreateStatCell(listObj.transform, "FAVORITE BOOSTER", favBooster, bodyFont, cellIndex++);
+            CreateStatCell(listObj.transform, "FAVORITE WORLD", favWorld, bodyFont, cellIndex++);
         }
 
-        private void CreateStatCell(Transform parent, string title, string val, Font font)
+        private void CreateStatCell(Transform parent, string title, string val, Font font, int index)
         {
             GameObject cell = new GameObject($"Cell_{title}", typeof(RectTransform), typeof(Image));
             cell.transform.SetParent(parent, false);
@@ -150,6 +190,15 @@ namespace Tetriblox.Presentation.Game
             txtRt.anchorMin = Vector2.zero;
             txtRt.anchorMax = Vector2.one;
             txtRt.sizeDelta = Vector2.zero;
+
+            cell.transform.localScale = Vector3.zero;
+            StartCoroutine(StaggeredCellPopIn(cell.transform, index * 0.035f));
+        }
+
+        private System.Collections.IEnumerator StaggeredCellPopIn(Transform target, float delay)
+        {
+            if (delay > 0f) yield return new WaitForSeconds(delay);
+            UIAnimation.PopIn(target, 0.25f);
         }
 
         private string FormatTime(float rawSeconds)

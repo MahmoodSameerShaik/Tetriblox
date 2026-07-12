@@ -1,0 +1,28 @@
+{
+  "Entries": [
+    { "Key": "tutorial.move.title", "Value": "Mover" },
+    { "Key": "tutorial.move.body", "Value": "Desliza a la izquierda o derecha (o usa las teclas de flecha) para mover la pieza que cae por el tablero." },
+    { "Key": "tutorial.rotate.title", "Value": "Girar" },
+    { "Key": "tutorial.rotate.body", "Value": "Toca la pieza, o pulsa Arriba, para girarla a la orientación que necesitas." },
+    { "Key": "tutorial.drop.title", "Value": "Caída" },
+    { "Key": "tutorial.drop.body", "Value": "Desliza hacia abajo, o pulsa Abajo, para que la pieza caiga más rápido y se fije en su lugar." },
+    { "Key": "tutorial.hold.title", "Value": "Reservar" },
+    { "Key": "tutorial.hold.body", "Value": "Toca Reservar para guardar la pieza actual para más tarde - útil cuando una pieza simplemente no encaja." },
+    { "Key": "tutorial.clearlines.title", "Value": "Despejar Líneas" },
+    { "Key": "tutorial.clearlines.body", "Value": "Llena una fila completa de lado a lado para despejarla y sumar puntos." },
+    { "Key": "tutorial.objectives.title", "Value": "Objetivos" },
+    { "Key": "tutorial.objectives.body", "Value": "Cada nivel tiene objetivos que se muestran en la parte superior de la pantalla - complétalos todos para ganar el nivel." },
+    { "Key": "tutorial.skip", "Value": "Omitir" },
+    { "Key": "tutorial.next", "Value": "Siguiente" },
+    { "Key": "tutorial.got_it", "Value": "¡Entendido!" },
+    { "Key": "tutorial.step_label", "Value": "Paso" },
+    { "Key": "howtoplay.title", "Value": "CÓMO JUGAR" },
+    { "Key": "failure.tip.hold", "Value": "Consejo: Usa Reservar para guardar una pieza difícil en vez de forzar una mala colocación." },
+    { "Key": "failure.tip.undo", "Value": "Consejo: Deshacer es gratis al principio - no temas usarlo para corregir un error." },
+    { "Key": "failure.tip.combo", "Value": "Consejo: Despejar varias líneas a la vez genera bonificaciones de combo - planifica cuando puedas." },
+    { "Key": "failure.tip.queue", "Value": "Consejo: Observa la cola de siguientes piezas para que ninguna te tome por sorpresa." },
+    { "Key": "failure.tip.stack", "Value": "Consejo: Mantén tu pila baja y pareja - las pilas altas y desiguales se quedan sin espacio rápido." },
+    { "Key": "failure.tip.obstacles", "Value": "Consejo: Los obstáculos suelen requerir un enfoque específico - revisa el panel de objetivos." },
+    { "Key": "failure.tip.hint", "Value": "Consejo: El potenciador de Pista puede sugerirte una colocación cuando estés atascado." }
+  ]
+}

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using Tetriblox.Presentation.Animations;
@@ -12,6 +13,21 @@ namespace Tetriblox.Presentation.Game
     {
         public static void Create(Transform parent, MissionManager manager, Font titleFont, Font bodyFont)
         {
+            // Reuse an already-built instance under this same parent instead of destroying and
+            // rebuilding the whole panel every open.
+            Transform? existing = parent.Find("MissionsOverlay");
+            if (existing != null)
+            {
+                MissionPresenter? existingPresenter = existing.GetComponent<MissionPresenter>();
+                if (existingPresenter != null)
+                {
+                    existing.gameObject.SetActive(true);
+                    existingPresenter.PopulateMissions();
+                    UIAnimation.PopIn(existing.GetComponent<RectTransform>(), 0.22f);
+                    return;
+                }
+            }
+
             GameObject container = new GameObject("MissionsOverlay", typeof(RectTransform), typeof(Image));
             container.transform.SetParent(parent, false);
 
@@ -30,9 +46,16 @@ namespace Tetriblox.Presentation.Game
         }
 
         private MissionManager? _manager;
-        private Font? _titleFont;
-        private Font? _bodyFont;
+        private Font _titleFont = null!;
+        private Font _bodyFont = null!;
         private GameObject? _listContainer;
+        private GameObject? _emptyStateObj;
+
+        // Sprint 14: keyed by mission id so PopulateMissions() only destroys/rebuilds the cards
+        // whose progress/completion/claim state actually changed, instead of tearing down and
+        // recreating every card on every refresh (which previously ran on every claim).
+        private readonly Dictionary<string, GameObject> _missionCards = new();
+        private readonly Dictionary<string, (int progress, bool completed, bool claimed)> _missionCardSnapshot = new();
 
         private void Init(MissionManager manager, Font titleFont, Font bodyFont)
         {
@@ -75,7 +98,7 @@ namespace Tetriblox.Presentation.Game
 
             closeBtnObj.GetComponent<Button>();
             TouchButtonJuice closeJuice = closeBtnObj.AddComponent<TouchButtonJuice>();
-            closeJuice.OnPressed = () => { Destroy(gameObject); };
+            closeJuice.OnPressed = () => { UIAnimation.RunNextFrame(this, () => gameObject.SetActive(false)); };
 
             // Panel Title
             GameObject titleObj = new GameObject("Title", typeof(RectTransform), typeof(Text));
@@ -109,11 +132,8 @@ namespace Tetriblox.Presentation.Game
         {
             if (_listContainer == null || _manager == null) return;
 
-            // Clear existing children
-            foreach (Transform child in _listContainer.transform) Destroy(child.gameObject);
-
             // Fetch active missions from save data
-            Bootstrapper bootstrapper = FindObjectOfType<Bootstrapper>();
+            Bootstrapper bootstrapper = FindFirstObjectByType<Bootstrapper>();
             var saveService = bootstrapper?.Container.Resolve<Services.Save.ISaveService>();
             if (saveService == null) return;
 
@@ -121,27 +141,53 @@ namespace Tetriblox.Presentation.Game
 
             if (activeList == null || activeList.Count == 0)
             {
-                GameObject emptyState = new GameObject("EmptyState", typeof(RectTransform), typeof(Image));
-                emptyState.transform.SetParent(_listContainer.transform, false);
-                RectTransform esRt = emptyState.GetComponent<RectTransform>();
-                esRt.sizeDelta = new Vector2(860, 160);
-                Image esImg = emptyState.GetComponent<Image>();
-                UIDesignSystem.StyleSecondaryCard(esImg, true);
-                esImg.color = new Color(0.12f, 0.14f, 0.22f, 0.6f);
+                foreach (var card in _missionCards.Values) Destroy(card);
+                _missionCards.Clear();
+                _missionCardSnapshot.Clear();
 
-                GameObject emptyTxtObj = new GameObject("Text", typeof(RectTransform), typeof(Text));
-                emptyTxtObj.transform.SetParent(emptyState.transform, false);
-                Text emptyTxt = emptyTxtObj.GetComponent<Text>();
-                emptyTxt.text = "Come back tomorrow for new missions.";
-                emptyTxt.font = _bodyFont;
-                emptyTxt.fontSize = 22;
-                emptyTxt.color = UIDesignSystem.TextSecondaryColor;
-                emptyTxt.alignment = TextAnchor.MiddleCenter;
+                if (_emptyStateObj == null)
+                {
+                    _emptyStateObj = new GameObject("EmptyState", typeof(RectTransform), typeof(Image));
+                    RectTransform esRt = _emptyStateObj.GetComponent<RectTransform>();
+                    esRt.sizeDelta = new Vector2(860, 160);
+                    Image esImg = _emptyStateObj.GetComponent<Image>();
+                    UIDesignSystem.StyleSecondaryCard(esImg, true);
+                    esImg.color = new Color(0.12f, 0.14f, 0.22f, 0.6f);
 
-                RectTransform esTxtRt = emptyTxtObj.GetComponent<RectTransform>();
-                esTxtRt.anchorMin = Vector2.zero;
-                esTxtRt.anchorMax = Vector2.one;
-                esTxtRt.sizeDelta = Vector2.zero;
+                    GameObject emptyTxtObj = new GameObject("Text", typeof(RectTransform), typeof(Text));
+                    emptyTxtObj.transform.SetParent(_emptyStateObj.transform, false);
+                    Text emptyTxt = emptyTxtObj.GetComponent<Text>();
+                    emptyTxt.text = "Come back tomorrow for new missions.";
+                    emptyTxt.font = _bodyFont;
+                    emptyTxt.fontSize = 22;
+                    emptyTxt.color = UIDesignSystem.TextSecondaryColor;
+                    emptyTxt.alignment = TextAnchor.MiddleCenter;
+
+                    RectTransform esTxtRt = emptyTxtObj.GetComponent<RectTransform>();
+                    esTxtRt.anchorMin = Vector2.zero;
+                    esTxtRt.anchorMax = Vector2.one;
+                    esTxtRt.sizeDelta = Vector2.zero;
+                }
+                _emptyStateObj.transform.SetParent(_listContainer.transform, false);
+                _emptyStateObj.SetActive(true);
+                return;
+            }
+
+            if (_emptyStateObj != null) _emptyStateObj.SetActive(false);
+
+            // Drop cards for missions no longer active (e.g. the daily rotation replaced them)
+            var activeIds = new HashSet<string>();
+            foreach (var rec in activeList) activeIds.Add(rec.MissionId);
+            var staleIds = new List<string>();
+            foreach (var id in _missionCards.Keys)
+            {
+                if (!activeIds.Contains(id)) staleIds.Add(id);
+            }
+            foreach (var id in staleIds)
+            {
+                Destroy(_missionCards[id]);
+                _missionCards.Remove(id);
+                _missionCardSnapshot.Remove(id);
             }
 
             foreach (var rec in activeList)
@@ -149,11 +195,27 @@ namespace Tetriblox.Presentation.Game
                 var def = _manager.GetDefinition(rec.MissionId);
                 if (def == null) continue;
 
-                CreateMissionCard(_listContainer.transform, rec, def);
+                var snapshot = (rec.CurrentProgress, rec.Completed, rec.RewardClaimed);
+                if (_missionCardSnapshot.TryGetValue(rec.MissionId, out var existingSnapshot) && existingSnapshot.Equals(snapshot))
+                {
+                    continue; // unchanged since last refresh - leave the existing card alone
+                }
+
+                int siblingIndex = -1;
+                if (_missionCards.TryGetValue(rec.MissionId, out GameObject existingCard))
+                {
+                    siblingIndex = existingCard.transform.GetSiblingIndex();
+                    Destroy(existingCard);
+                }
+
+                GameObject newCard = CreateMissionCard(_listContainer.transform, rec, def);
+                if (siblingIndex >= 0) newCard.transform.SetSiblingIndex(siblingIndex);
+                _missionCards[rec.MissionId] = newCard;
+                _missionCardSnapshot[rec.MissionId] = snapshot;
             }
         }
 
-        private void CreateMissionCard(Transform parent, PlayerMissionRecord rec, MissionDefinition def)
+        private GameObject CreateMissionCard(Transform parent, PlayerMissionRecord rec, MissionDefinition def)
         {
             GameObject card = new GameObject($"Card_{def.MissionId}", typeof(RectTransform), typeof(Image));
             card.transform.SetParent(parent, false);
@@ -281,6 +343,8 @@ namespace Tetriblox.Presentation.Game
                     ToastNotificationQueue.Instance.ShowToast("MISSION REWARD CLAIMED", $"+{def.RewardCoins} Coins claimed!", new Color(0.13f, 0.77f, 0.37f, 1f));
                 }
             };
+
+            return card;
         }
     }
 }

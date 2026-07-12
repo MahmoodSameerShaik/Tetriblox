@@ -96,6 +96,22 @@ namespace Tetriblox.Gameplay.Board
         }
 
         /// <summary>
+        /// True if every cell in the visible play area (Width x Height, excluding hidden spawn
+        /// rows) is unoccupied - used to detect a "Perfect Clear".
+        /// </summary>
+        public bool IsFullyEmpty()
+        {
+            for (int x = 0; x < Configuration.Width; x++)
+            {
+                for (int y = 0; y < Configuration.Height; y++)
+                {
+                    if (_grid[x, y].IsOccupied) return false;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>
         /// Gets the state of the cell at the specified coordinate.
         /// </summary>
         public CellState GetCell(Vector2I pos)

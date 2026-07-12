@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Tetriblox.Infrastructure.Logging;
+using Tetriblox.Services.Save;
 
 namespace Tetriblox.Services
 {
@@ -109,15 +110,25 @@ namespace Tetriblox.Services
     public class AdsServiceStub : IAdsService
     {
         private readonly ITetribloxLogger _logger;
+        private readonly IAnalyticsService _analytics;
         private bool _enabled = true;
 
-        public AdsServiceStub(ITetribloxLogger logger) => _logger = logger;
+        public AdsServiceStub(ITetribloxLogger logger, IAnalyticsService analytics)
+        {
+            _logger = logger;
+            _analytics = analytics;
+        }
 
-        public void ShowInterstitial(string placement) => _logger.Log(LogSeverity.Info, $"Ad: Show Interstitial placement: {placement}", "MONETIZATION");
+        public void ShowInterstitial(string placement)
+        {
+            _logger.Log(LogSeverity.Info, $"Ad: Show Interstitial placement: {placement}", "MONETIZATION");
+            _analytics.LogEvent("ad_view", new Dictionary<string, object> { { "placement", placement }, { "type", "Interstitial" } });
+        }
 
         public void ShowRewarded(string placement, Action onComplete)
         {
             _logger.Log(LogSeverity.Info, $"Ad: Show Rewarded placement: {placement}", "MONETIZATION");
+            _analytics.LogEvent("ad_view", new Dictionary<string, object> { { "placement", placement }, { "type", "Rewarded" } });
             // Auto complete in developer environment
             onComplete?.Invoke();
         }
@@ -126,17 +137,36 @@ namespace Tetriblox.Services
     }
 
     /// <summary>
-    /// Development stub for IPurchaseService logging purchases.
+    /// Development stub for IPurchaseService logging purchases. Auto-approves every purchase (no
+    /// real store integration) but still guards against a replayed transaction id being granted
+    /// twice, using PlayerSaveData.ProcessedPurchaseIds.
     /// </summary>
     public class PurchaseServiceStub : IPurchaseService
     {
         private readonly ITetribloxLogger _logger;
+        private readonly ISaveService _saveService;
+        private readonly IAnalyticsService _analytics;
 
-        public PurchaseServiceStub(ITetribloxLogger logger) => _logger = logger;
-
-        public void PurchaseProduct(string productId, Action<bool> onComplete)
+        public PurchaseServiceStub(ITetribloxLogger logger, ISaveService saveService, IAnalyticsService analytics)
         {
-            _logger.Log(LogSeverity.Info, $"Transaction: Purchase product: {productId}", "IAP");
+            _logger = logger;
+            _saveService = saveService;
+            _analytics = analytics;
+        }
+
+        public void PurchaseProduct(string productId, string transactionId, Action<bool> onComplete)
+        {
+            if (IsTransactionProcessed(transactionId))
+            {
+                _logger.Log(LogSeverity.Warning, $"Rejected duplicate purchase replay: transaction '{transactionId}' for product '{productId}' was already processed.", "IAP");
+                onComplete?.Invoke(false);
+                return;
+            }
+
+            _logger.Log(LogSeverity.Info, $"Transaction: Purchase product: {productId} (txn {transactionId})", "IAP");
+            _saveService.CurrentSaveData.ProcessedPurchaseIds.Add(transactionId);
+            _saveService.Save();
+            _analytics.LogEvent("purchase_completed", new Dictionary<string, object> { { "product_id", productId }, { "transaction_id", transactionId } });
             onComplete?.Invoke(true); // Auto approve
         }
 
@@ -145,6 +175,9 @@ namespace Tetriblox.Services
             _logger.Log(LogSeverity.Info, "Transaction: Restoring purchases", "IAP");
             onComplete?.Invoke(true);
         }
+
+        public bool IsTransactionProcessed(string transactionId) =>
+            !string.IsNullOrEmpty(transactionId) && _saveService.CurrentSaveData.ProcessedPurchaseIds.Contains(transactionId);
     }
 
     /// <summary>

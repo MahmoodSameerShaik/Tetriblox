@@ -45,6 +45,10 @@ namespace Tetriblox.Presentation.Game
                     var fsm = bootstrapper.Container.Resolve<IGameStateMachine>();
                     fsm.TransitionTo<MainMenuState>();
                 }
+                // Sprint 15: deliberately NOT wrapped in SceneTransition - this screen already
+                // fades its own CanvasGroup.alpha to 0 over the preceding 0.4s (see Update() above),
+                // so the transition is already smooth. Adding SceneTransition's own black-overlay
+                // fade on top would double up and add ~0.35s of dead time to every app launch.
                 SceneManager.LoadScene("MainMenu");
                 enabled = false;
             }
@@ -113,7 +117,8 @@ namespace Tetriblox.Presentation.Game
             GameObject verObj = new GameObject("VersionText", typeof(RectTransform), typeof(Text));
             verObj.transform.SetParent(canvasObj.transform, false);
             Text verText = verObj.GetComponent<Text>();
-            verText.text = "VERTICAL SLICE • SPRINT 3 PRODUCTION POLISH";
+            // Reads PlayerSettings.bundleVersion at runtime so this never goes stale again.
+            verText.text = $"v{Application.version}";
             verText.font = bodyFont;
             verText.fontSize = 24;
             verText.color = new Color(0.45f, 0.48f, 0.58f, 0.8f);

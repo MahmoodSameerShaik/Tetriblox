@@ -28,15 +28,11 @@ namespace Tetriblox.Puzzle.Obstacles
 
         public override void OnCleared(Gameplay.Board.Board board, Vector2I position, ref CellState cell)
         {
-            // Shatter the ice layer, keeping the underlying block occupied!
-            cell.ObstacleType = null;
-            cell.Integrity = 0;
-            
-            // Assign a visual color theme index (1 to 7) to reveal a colored block
-            cell.VisualThemeIndex = (position.X + position.Y) % 7 + 1;
-            
-            // Instruct the board to keep this cell occupied during current line clears
-            board.CellsToKeep.Add(position);
+            // The ice's own row completed a full line - break fully along with the rest of
+            // the row (like every other obstacle's direct clear) so the row actually empties
+            // and rows above shift down normally. Gradual cracking/reveal only happens via
+            // OnLineClearedAdjacent, which never touches cells inside the row being cleared.
+            cell = CellState.Empty;
         }
 
         public override void OnLineClearedAdjacent(Gameplay.Board.Board board, Vector2I position, ref CellState cell)

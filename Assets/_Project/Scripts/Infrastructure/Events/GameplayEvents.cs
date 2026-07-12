@@ -44,7 +44,15 @@ namespace Tetriblox.Infrastructure.Events
     public class LineClearedEvent : IEvent
     {
         public List<int> RowIndices { get; }
-        public LineClearedEvent(List<int> rows) => RowIndices = rows;
+
+        /// <summary>Consecutive line-clearing locks in a row (1 = first clear, 2 = back-to-back, ...).</summary>
+        public int ComboCount { get; }
+
+        public LineClearedEvent(List<int> rows, int comboCount = 0)
+        {
+            RowIndices = rows;
+            ComboCount = comboCount;
+        }
     }
 
     /// <summary>Fires BEFORE lines are cleared and grid rows are shifted downward.</summary>

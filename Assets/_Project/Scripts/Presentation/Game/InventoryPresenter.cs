@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using Tetriblox.Presentation.Animations;
@@ -10,8 +11,27 @@ namespace Tetriblox.Presentation.Game
 {
     public class InventoryPresenter : MonoBehaviour
     {
+        private static readonly string[] BoosterIds = { "Undo", "Hammer", "Bomb", "Shuffle", "Freeze", "Hint" };
+        private readonly Dictionary<string, Text> _boosterCountLabels = new();
+        private bool _isShowingEmptyState;
+
         public static void Create(Transform parent, IInventoryService inventoryService, Font titleFont, Font bodyFont)
         {
+            // Reuse an already-built instance under this same parent instead of destroying and
+            // rebuilding the whole panel every open.
+            Transform? existing = parent.Find("InventoryOverlay");
+            if (existing != null)
+            {
+                InventoryPresenter? existingPresenter = existing.GetComponent<InventoryPresenter>();
+                if (existingPresenter != null)
+                {
+                    existing.gameObject.SetActive(true);
+                    existingPresenter.RefreshOrRebuild(inventoryService, titleFont, bodyFont);
+                    UIAnimation.PopIn(existing.GetComponent<RectTransform>(), 0.22f);
+                    return;
+                }
+            }
+
             GameObject container = new GameObject("InventoryOverlay", typeof(RectTransform), typeof(Image));
             container.transform.SetParent(parent, false);
 
@@ -27,6 +47,35 @@ namespace Tetriblox.Presentation.Game
             presenter.Init(inventoryService, titleFont, bodyFont);
 
             UIAnimation.PopIn(rt, 0.22f);
+        }
+
+        /// <summary>On reopen: just refresh booster count labels in place unless the empty/populated
+        /// state changed (a structural difference the cached labels can't represent), in which case
+        /// falls back to a full rebuild.</summary>
+        private void RefreshOrRebuild(IInventoryService inventoryService, Font titleFont, Font bodyFont)
+        {
+            int totalBoostersOwned = 0;
+            foreach (var bId in BoosterIds) totalBoostersOwned += inventoryService.GetBoosterCount(bId);
+            bool shouldShowEmptyState = totalBoostersOwned == 0;
+
+            if (shouldShowEmptyState != _isShowingEmptyState || _boosterCountLabels.Count == 0)
+            {
+                foreach (Transform child in transform)
+                {
+                    Destroy(child.gameObject);
+                }
+                _boosterCountLabels.Clear();
+                Init(inventoryService, titleFont, bodyFont);
+                return;
+            }
+
+            foreach (var bId in BoosterIds)
+            {
+                if (_boosterCountLabels.TryGetValue(bId, out Text label) && label != null)
+                {
+                    label.text = $"{bId}\n({inventoryService.GetBoosterCount(bId)} Owned)";
+                }
+            }
         }
 
         private void Init(IInventoryService inventoryService, Font titleFont, Font bodyFont)
@@ -60,7 +109,7 @@ namespace Tetriblox.Presentation.Game
 
             closeBtnObj.GetComponent<Button>();
             TouchButtonJuice closeJuice = closeBtnObj.AddComponent<TouchButtonJuice>();
-            closeJuice.OnPressed = () => { Destroy(gameObject); };
+            closeJuice.OnPressed = () => { UIAnimation.RunNextFrame(this, () => gameObject.SetActive(false)); };
 
             // Panel Title
             GameObject titleObj = new GameObject("Title", typeof(RectTransform), typeof(Text));
@@ -77,11 +126,12 @@ namespace Tetriblox.Presentation.Game
 
             // Count owned boosters
             int totalBoostersOwned = 0;
-            string[] boosters = { "Undo", "Hammer", "Bomb", "Shuffle", "Freeze", "Hint" };
+            string[] boosters = BoosterIds;
             foreach (var bId in boosters)
             {
                 totalBoostersOwned += inventoryService.GetBoosterCount(bId);
             }
+            _isShowingEmptyState = totalBoostersOwned == 0;
 
             if (totalBoostersOwned == 0)
             {
@@ -145,6 +195,8 @@ namespace Tetriblox.Presentation.Game
                 labelRt.anchorMin = Vector2.zero;
                 labelRt.anchorMax = Vector2.one;
                 labelRt.sizeDelta = new Vector2(-20, -20);
+
+                _boosterCountLabels[bId] = labelTxt;
             }
 
             UIAnimation.PopIn(listRt, 0.4f);

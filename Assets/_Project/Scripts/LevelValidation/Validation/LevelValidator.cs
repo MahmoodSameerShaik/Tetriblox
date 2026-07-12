@@ -167,6 +167,21 @@ namespace Tetriblox.LevelValidation.Validation
                                 return false;
                             }
                         }
+
+                        // Every tetromino fills at most 4 cells, and each row needs config.Width
+                        // cells filled to clear - so clearing N rows needs at least
+                        // ceil(N * Width / 4) placements no matter how efficiently they stack
+                        // (even with perfect multi-row Tetris clears). A finite PlacementLimit
+                        // below that floor makes the objective mathematically impossible.
+                        if (level.PlacementLimit > 0)
+                        {
+                            int minPossiblePlacements = (obj.TargetValue * config.Width + 3) / 4;
+                            if (level.PlacementLimit < minPossiblePlacements)
+                            {
+                                errorMessage = $"Line clear target ({obj.TargetValue}) needs at least {minPossiblePlacements} placements on a {config.Width}-wide board, but PlacementLimit is only {level.PlacementLimit}. Unsolvable layout.";
+                                return false;
+                            }
+                        }
                     }
                 }
 

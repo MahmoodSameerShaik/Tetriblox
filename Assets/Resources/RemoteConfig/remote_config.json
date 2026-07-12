@@ -1,0 +1,13 @@
+{
+  "Values": [
+    { "Key": "economy_coin_reward_multiplier", "Value": "1.0" },
+    { "Key": "economy_gem_reward_multiplier", "Value": "1.0" },
+    { "Key": "reward_daily_login_base_coins", "Value": "50" },
+    { "Key": "shop_price_override_gems_small", "Value": "50" },
+    { "Key": "challenge_rotation_enabled", "Value": "true" },
+    { "Key": "difficulty_multiplier_global", "Value": "1.0" },
+    { "Key": "ads_rewarded_coin_bonus_multiplier", "Value": "2.0" },
+    { "Key": "legal_privacy_policy_url", "Value": "https://PLACEHOLDER-REPLACE-BEFORE-RELEASE.example.com/privacy" },
+    { "Key": "legal_terms_of_service_url", "Value": "https://PLACEHOLDER-REPLACE-BEFORE-RELEASE.example.com/terms" }
+  ]
+}

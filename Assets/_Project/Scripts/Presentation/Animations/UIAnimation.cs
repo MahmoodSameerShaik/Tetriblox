@@ -27,6 +27,13 @@ namespace Tetriblox.Presentation.Animations
     /// </summary>
     public static class UIAnimation
     {
+        /// <summary>
+        /// Accessibility: when true, every tween below collapses to its end state instantly
+        /// instead of animating. Set once from PlayerSettings.ReducedMotion at boot/settings
+        /// change rather than threading a flag through every call site.
+        /// </summary>
+        public static bool ReducedMotion = false;
+
         #region Easing Evaluation
         public static float Evaluate(EasingType easing, float t)
         {
@@ -81,6 +88,7 @@ namespace Tetriblox.Presentation.Animations
         public static IEnumerator TweenScale(Transform target, Vector3 startScale, Vector3 endScale, float duration, EasingType easing = EasingType.EaseOutBack, Action? onComplete = null)
         {
             if (target == null) yield break;
+            if (ReducedMotion) duration = 0f;
             target.localScale = startScale;
 
             if (duration <= 0f)
@@ -110,6 +118,7 @@ namespace Tetriblox.Presentation.Animations
         public static IEnumerator TweenPosition(RectTransform target, Vector2 startPos, Vector2 endPos, float duration, EasingType easing = EasingType.EaseOutCubic, Action? onComplete = null)
         {
             if (target == null) yield break;
+            if (ReducedMotion) duration = 0f;
             target.anchoredPosition = startPos;
 
             if (duration <= 0f)
@@ -139,6 +148,7 @@ namespace Tetriblox.Presentation.Animations
         public static IEnumerator TweenAlpha(CanvasGroup target, float startAlpha, float endAlpha, float duration, EasingType easing = EasingType.EaseInOutQuad, Action? onComplete = null)
         {
             if (target == null) yield break;
+            if (ReducedMotion) duration = 0f;
             target.alpha = startAlpha;
 
             if (duration <= 0f)
@@ -168,6 +178,7 @@ namespace Tetriblox.Presentation.Animations
         public static IEnumerator CountUpNumber(Text target, int startVal, int endVal, float duration, string prefix = "", string suffix = "", Action? onComplete = null)
         {
             if (target == null) yield break;
+            if (ReducedMotion) duration = 0f;
 
             if (duration <= 0f || startVal == endVal)
             {
@@ -197,6 +208,7 @@ namespace Tetriblox.Presentation.Animations
         public static IEnumerator ShakeRect(Transform target, float duration, float magnitude)
         {
             if (target == null) yield break;
+            if (ReducedMotion) duration = 0f;
             Vector3 originalPos = target.localPosition;
             float elapsed = 0f;
 
@@ -212,6 +224,26 @@ namespace Tetriblox.Presentation.Animations
             }
 
             if (target != null) target.localPosition = originalPos;
+        }
+
+        /// <summary>
+        /// Runs <paramref name="action"/> one frame later instead of immediately. Use this to defer
+        /// a synchronous GameObject deactivate/destroy out of the same event-handler frame that
+        /// triggered it (e.g. a popup's own close button, via TouchButtonJuice.OnPressed) - Unity's
+        /// Button/EventSystem internals don't handle their own click target disappearing mid-click
+        /// cleanly, which otherwise manifests as a NullReferenceException or a "Coroutine couldn't
+        /// be started because the game object is inactive" warning.
+        /// </summary>
+        public static Coroutine? RunNextFrame(MonoBehaviour owner, Action action)
+        {
+            if (owner == null || !owner.gameObject.activeInHierarchy) return null;
+            return owner.StartCoroutine(RunNextFrameRoutine(action));
+        }
+
+        private static IEnumerator RunNextFrameRoutine(Action action)
+        {
+            yield return null;
+            action?.Invoke();
         }
         #endregion
     }

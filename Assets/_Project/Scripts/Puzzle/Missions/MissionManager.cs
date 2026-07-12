@@ -208,11 +208,14 @@ namespace Tetriblox.Puzzle.Missions
             if (def == null) return false;
 
             rec.RewardClaimed = true;
+
+            _saveService.BeginBatch();
             _saveService.Save();
 
             // Disburse rewards
             _rewardService.GrantReward(RewardType.Coins, "", def.RewardCoins, $"Mission_{missionId}");
             _rewardService.GrantReward(RewardType.XP, "", def.RewardXp, $"Mission_{missionId}");
+            _saveService.EndBatch();
 
             return true;
         }

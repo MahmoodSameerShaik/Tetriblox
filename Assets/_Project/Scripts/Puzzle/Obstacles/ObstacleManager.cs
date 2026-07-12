@@ -160,7 +160,7 @@ namespace Tetriblox.Puzzle.Obstacles
                             _board.SetCell(pos, cell);
 
                             // Notify objective listeners of the destruction of this obstacle type
-                            _eventBus.Publish(new DestroyObstacleObjectiveEvent(originalType));
+                            _eventBus.Publish(new DestroyObstacleObjectiveEvent(originalType, pos));
                         }
                     }
                 }
@@ -192,7 +192,7 @@ namespace Tetriblox.Puzzle.Obstacles
 
                         if (cell.Integrity <= 0)
                         {
-                            _eventBus.Publish(new DestroyObstacleObjectiveEvent(originalType));
+                            _eventBus.Publish(new DestroyObstacleObjectiveEvent(originalType, target));
                         }
                     }
                 }
@@ -206,7 +206,12 @@ namespace Tetriblox.Puzzle.Obstacles
     public class DestroyObstacleObjectiveEvent : IEvent
     {
         public string ObstacleType { get; }
-        public DestroyObstacleObjectiveEvent(string type) => ObstacleType = type;
+        public Vector2I Position { get; }
+        public DestroyObstacleObjectiveEvent(string type, Vector2I position = default)
+        {
+            ObstacleType = type;
+            Position = position;
+        }
     }
 
     /// <summary>

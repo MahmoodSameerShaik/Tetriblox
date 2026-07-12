@@ -118,14 +118,24 @@ namespace Tetriblox.Presentation.Game
             CreateParticles(position, defaultColor, count, size, speed, gravity);
         }
 
-        private void CreateParticles(Vector3 position, Color color, int count, float size, float speed, float gravity)
+        private const string PoolKey = "ParticlePreset";
+
+        private static GameObject CreateParticleObject()
         {
             GameObject pObj = new GameObject("ProceduralParticles", typeof(ParticleSystem));
+            var psr = pObj.GetComponent<ParticleSystemRenderer>();
+            psr.material = new Material(Shader.Find("Sprites/Default"));
+            return pObj;
+        }
+
+        private void CreateParticles(Vector3 position, Color color, int count, float size, float speed, float gravity)
+        {
+            GameObject pObj = PoolManager.Instance.SpawnFromFactory(PoolKey, CreateParticleObject);
+            pObj.transform.SetParent(null, true); // world space, not UI - detach from the pool manager's transform
             pObj.transform.position = position;
 
             ParticleSystem ps = pObj.GetComponent<ParticleSystem>();
-            var psr = pObj.GetComponent<ParticleSystemRenderer>();
-            psr.material = new Material(Shader.Find("Sprites/Default"));
+            ps.Clear();
 
             var main = ps.main;
             main.startColor = color;
@@ -149,7 +159,16 @@ namespace Tetriblox.Presentation.Game
             limit.dampen = 0.15f;
 
             ps.Play();
-            Destroy(pObj, 1.2f);
+            StartCoroutine(ReturnParticleAfterDelay(pObj, 1.2f));
+        }
+
+        private System.Collections.IEnumerator ReturnParticleAfterDelay(GameObject pObj, float delay)
+        {
+            yield return new WaitForSeconds(delay);
+            if (pObj != null)
+            {
+                PoolManager.Instance.DespawnToFactory(PoolKey, pObj);
+            }
         }
     }
 }

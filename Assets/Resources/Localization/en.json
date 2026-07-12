@@ -1,0 +1,28 @@
+{
+  "Entries": [
+    { "Key": "tutorial.move.title", "Value": "Move" },
+    { "Key": "tutorial.move.body", "Value": "Swipe left or right (or use the arrow keys) to move the falling piece across the board." },
+    { "Key": "tutorial.rotate.title", "Value": "Rotate" },
+    { "Key": "tutorial.rotate.body", "Value": "Tap the piece, or press Up, to rotate it into the orientation you need." },
+    { "Key": "tutorial.drop.title", "Value": "Drop" },
+    { "Key": "tutorial.drop.body", "Value": "Swipe down, or press Down, to drop the piece faster and lock it in place." },
+    { "Key": "tutorial.hold.title", "Value": "Hold" },
+    { "Key": "tutorial.hold.body", "Value": "Tap Hold to save the current piece for later - handy when a piece just doesn't fit." },
+    { "Key": "tutorial.clearlines.title", "Value": "Clear Lines" },
+    { "Key": "tutorial.clearlines.body", "Value": "Fill an entire row edge-to-edge to clear it and score points." },
+    { "Key": "tutorial.objectives.title", "Value": "Objectives" },
+    { "Key": "tutorial.objectives.body", "Value": "Every level has objectives shown at the top of the screen - complete them all to win the level." },
+    { "Key": "tutorial.skip", "Value": "Skip" },
+    { "Key": "tutorial.next", "Value": "Next" },
+    { "Key": "tutorial.got_it", "Value": "Got It!" },
+    { "Key": "tutorial.step_label", "Value": "Step" },
+    { "Key": "howtoplay.title", "Value": "HOW TO PLAY" },
+    { "Key": "failure.tip.hold", "Value": "Tip: Use Hold to save a tricky piece for later instead of forcing a bad placement." },
+    { "Key": "failure.tip.undo", "Value": "Tip: Undo is free early on - don't be afraid to use it to recover from a mistake." },
+    { "Key": "failure.tip.combo", "Value": "Tip: Clearing multiple lines at once builds combo bonuses - plan ahead when you can." },
+    { "Key": "failure.tip.queue", "Value": "Tip: Watch the Next Queue so an awkward piece never catches you off guard." },
+    { "Key": "failure.tip.stack", "Value": "Tip: Keep your stack low and even - tall, uneven stacks run out of room fast." },
+    { "Key": "failure.tip.obstacles", "Value": "Tip: Obstacles often need a specific approach - check the objective panel for hints." },
+    { "Key": "failure.tip.hint", "Value": "Tip: The Hint booster can suggest a placement when you're stuck." }
+  ]
+}

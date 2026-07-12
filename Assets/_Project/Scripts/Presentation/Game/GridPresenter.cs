@@ -7,8 +7,12 @@ using Tetriblox.Gameplay.Board;
 using Tetriblox.Gameplay.Pieces;
 using Tetriblox.Infrastructure.DI;
 using Tetriblox.Infrastructure.Events;
+using Tetriblox.Puzzle.Bosses;
+using Tetriblox.Puzzle.Obstacles;
+using Tetriblox.Puzzle.Triggers;
 using Tetriblox.Services;
 using Tetriblox.Presentation.Animations;
+using Tetriblox.Presentation.Theme;
 
 namespace Tetriblox.Presentation.Game
 {
@@ -31,14 +35,31 @@ namespace Tetriblox.Presentation.Game
         private SpriteRenderer[]? _activePieceRenderers;
         private SpriteRenderer[]? _ghostPieceRenderers;
 
-        // Assets (procedurally generated if null)
-        private Sprite? _blockSprite;
-        private Sprite? _iceBlockSprite;
-        private Sprite? _emptySprite;
-        private Sprite? _emptySpriteBL;
-        private Sprite? _emptySpriteBR;
-        private Sprite? _emptySpriteTL;
-        private Sprite? _emptySpriteTR;
+        // Assets (procedurally generated once and shared across every GridPresenter
+        // instance/scene reload - Sprint 12 Phase 2 perf pass. They're identical regardless of
+        // which board/level is loaded, so regenerating them per instance was pure waste.
+        private static Sprite? _blockSprite;
+        private static Sprite? _iceBlockSprite;
+        private static Sprite? _crackedSpriteLight;
+        private static Sprite? _crackedSpriteHeavy;
+        private static Sprite? _starGlowSprite;
+        private static Sprite? _emptySprite;
+        private static Sprite? _emptySpriteBL;
+        private static Sprite? _emptySpriteBR;
+        private static Sprite? _emptySpriteTL;
+        private static Sprite? _emptySpriteTR;
+
+        // Tracks each cell's obstacle type as of the last visual update, so transitions (e.g. a
+        // TntBlock cell going from occupied to empty) can be detected the same way the existing
+        // ice-shatter check compares sprite identity - generalized to a dictionary since new
+        // obstacle types share a sprite/tint rather than each having a unique one.
+        private readonly Dictionary<Vector2I, string?> _lastObstacleType = new();
+
+        // Occupied/empty transitions, tracked separately from _lastObstacleType (which can't
+        // distinguish "was a plain block" from "was empty" - both store null) - used to detect a
+        // block entering/exiting a PortalTile (see PortalTile.OnTurnFinished: it moves the
+        // resting block directly above the portal cell, never touching the portal cell itself).
+        private readonly Dictionary<Vector2I, bool> _lastOccupied = new();
 
         // Animation Helpers
         private float _spawnScaleFactor = 1f;
@@ -46,6 +67,11 @@ namespace Tetriblox.Presentation.Game
         private TetrominoType? _lastActiveType;
         private int _lastActivePosY;
         private RotationState _lastActiveRotation;
+
+        // Sprint 12: subtle per-world tint applied to normal (non-obstacle) blocks so each
+        // world's board has a slight atmospheric identity without overriding the piece-type
+        // colors players rely on to recognize shapes at a glance.
+        private Tetriblox.Presentation.Theme.WorldTheme? _worldTheme;
 
         private void Start()
         {
@@ -57,10 +83,16 @@ namespace Tetriblox.Presentation.Game
                 _eventBus = bootstrapper.Container.Resolve<IEventBus>();
                 _audioService = bootstrapper.Container.Resolve<IAudioService>();
 
+                var saveService = bootstrapper.Container.Resolve<Tetriblox.Services.Save.ISaveService>();
+                int currentWorld = saveService?.CurrentSaveData.Progress.CurrentWorld ?? 1;
+                _worldTheme = Tetriblox.Presentation.Theme.WorldThemeRegistry.GetTheme(currentWorld);
+
+                BuildGameplayBackground();
                 InitializeGrid();
                 
                 // Bind cell changes to redraw updates
                 _engine.Board.OnCellChanged += UpdateCellVisual;
+                StartCoroutine(SpawnLaserAmbientSparks());
 
                 // Redraw all cells to show prepopulated board blockers (prevents invisible starting obstacles)
                 var config = _engine.Board.Configuration;
@@ -79,6 +111,11 @@ namespace Tetriblox.Presentation.Game
                 {
                     _eventBus.Subscribe<PieceLockedEvent>(OnPieceLockedJuice);
                     _eventBus.Subscribe<LineClearedEvent>(OnLinesClearedJuice);
+                    _eventBus.Subscribe<DestroyObstacleObjectiveEvent>(OnObstacleDestroyedJuice);
+                    _eventBus.Subscribe<VictoryEvent>(OnVictoryJuice);
+                    _eventBus.Subscribe<BossHpChangedEvent>(OnBossHpChangedJuice);
+                    _eventBus.Subscribe<BossDefeatedEvent>(OnBossDefeatedJuice);
+                    _eventBus.Subscribe<CollectiblePickedEvent>(OnCollectiblePickedJuice);
                 }
             }
         }
@@ -93,6 +130,7 @@ namespace Tetriblox.Presentation.Game
             _audioService?.PlayDrop();
             Vector3 worldPos = GetWorldPosition(evt.LockPosition);
             ParticleManager.Instance.PlayLandingEffect(worldPos, GetColorForPiece(evt.PieceType));
+            ParticleManager.Instance.PlayDustLand(worldPos, GetColorForPiece(evt.PieceType));
             StartCoroutine(UIAnimation.ShakeRect(transform, 0.12f, 0.08f));
         }
 
@@ -104,6 +142,13 @@ namespace Tetriblox.Presentation.Game
                 int middleRow = evt.RowIndices[evt.RowIndices.Count / 2];
                 Vector3 centerPos = GetWorldPosition(new Vector2I(_engine?.Board.Configuration.Width / 2 ?? 5, middleRow));
                 ParticleManager.Instance.PlayLineClearEffect(centerPos, Color.cyan, evt.RowIndices.Count);
+
+                // Back-to-back clears (ComboCount from GameEngine's consecutive-lock tracking) get
+                // their own celebration burst, distinct from the per-clear line-clear burst above.
+                if (evt.ComboCount > 1)
+                {
+                    ParticleManager.Instance.PlayComboEffect(centerPos + Vector3.up * 0.4f, evt.ComboCount);
+                }
 
                 if (Camera.main != null)
                 {
@@ -117,25 +162,130 @@ namespace Tetriblox.Presentation.Game
             }
         }
 
-        private void SpawnFloatingPopup(string text, Vector3 startPos, Color color)
+        private void OnObstacleDestroyedJuice(DestroyObstacleObjectiveEvent evt)
         {
-            GameObject popupObj = new GameObject("FloatingPopup");
-            popupObj.transform.position = startPos;
-            
-            Canvas canvas = popupObj.AddComponent<Canvas>();
+            Vector3 worldPos = GetWorldPosition(evt.Position);
+            if (evt.ObstacleType == "StarBlock")
+            {
+                ParticleManager.Instance.PlayStarEffect(worldPos);
+            }
+            else if (evt.ObstacleType == "StoneBlock")
+            {
+                ParticleManager.Instance.PlayStoneBreakEffect(worldPos);
+            }
+        }
+
+        private void OnVictoryJuice(VictoryEvent evt)
+        {
+            if (_engine == null) return;
+            Vector3 boardCenter = GetWorldPosition(new Vector2I(_engine.Board.Configuration.Width / 2, _engine.Board.Configuration.Height / 2));
+            if (_engine.Board.IsFullyEmpty())
+            {
+                ParticleManager.Instance.PlayPerfectClearEffect(boardCenter);
+            }
+            else
+            {
+                ParticleManager.Instance.PlayVictoryEffect(boardCenter);
+            }
+        }
+
+        // BossHpChangedEvent also fires once at boss spawn (CurrentHp == MaxHp) - only treat an
+        // actual decrease as a hit worth celebrating.
+        private int _lastBossHp = -1;
+        private static readonly Vector2I BossCorePosition = new(4, 19); // Matches BossManager's fixed spawn position (Sprint 9).
+
+        private void OnBossHpChangedJuice(BossHpChangedEvent evt)
+        {
+            if (_lastBossHp >= 0 && evt.CurrentHp < _lastBossHp)
+            {
+                Vector3 pos = GetWorldPosition(BossCorePosition);
+                ParticleManager.Instance.PlayBossAttackEffect(pos);
+
+                // Per-boss-type flavor layered on top of the generic hit burst.
+                switch (evt.BossType)
+                {
+                    case "Volcano": ParticleManager.Instance.PlayFireEffect(pos); break;
+                    case "ForestGuardian": ParticleManager.Instance.PlayLeavesEffect(pos); break;
+                    case "IceTitan": ParticleManager.Instance.PlayIceBreakEffect(pos); break;
+                    case "Machine": ParticleManager.Instance.PlaySmokeEffect(pos); break;
+                }
+            }
+            _lastBossHp = evt.CurrentHp;
+        }
+
+        private void OnCollectiblePickedJuice(CollectiblePickedEvent evt)
+        {
+            // CollectiblePickedEvent doesn't carry a board position (only the collectible id) -
+            // board center is a reasonable quick approximation rather than plumbing a position
+            // through Board.PendingCollectiblePickups/ObstacleManager for this.
+            if (_engine == null) return;
+            Vector3 center = GetWorldPosition(new Vector2I(_engine.Board.Configuration.Width / 2, _engine.Board.Configuration.Height / 2));
+            ParticleManager.Instance.PlayMagicEffect(center);
+        }
+
+        private void OnBossDefeatedJuice(BossDefeatedEvent evt)
+        {
+            ParticleManager.Instance.PlayBossDefeatEffect(GetWorldPosition(BossCorePosition));
+            CameraEffectsService.Instance?.PlayImpact(0.5f, 0.35f);
+            _lastBossHp = -1;
+        }
+
+        // Pooled the same way ParticleManager pools its particles (Sprint 12 Phase 2 perf pass) -
+        // this fires on every line clear, so it was creating/destroying a GameObject that
+        // frequently.
+        private readonly Stack<GameObject> _popupPool = new();
+        private const int MaxPooledPopups = 16;
+
+        private GameObject RentPopup()
+        {
+            if (_popupPool.Count > 0)
+            {
+                GameObject p = _popupPool.Pop();
+                p.SetActive(true);
+                return p;
+            }
+
+            GameObject popupObj = new GameObject("FloatingPopup", typeof(Canvas), typeof(Text));
+            Canvas canvas = popupObj.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
             canvas.sortingOrder = 500;
-            
+
             RectTransform rt = popupObj.GetComponent<RectTransform>();
             rt.sizeDelta = new Vector2(4f, 1.5f);
-            rt.localScale = Vector3.one * 0.6f;
 
-            Text txt = popupObj.AddComponent<Text>();
-            txt.text = text;
+            Text txt = popupObj.GetComponent<Text>();
             txt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             txt.fontSize = 42;
-            txt.color = color;
             txt.alignment = TextAnchor.MiddleCenter;
+
+            return popupObj;
+        }
+
+        private void ReturnPopup(GameObject popupObj)
+        {
+            if (popupObj == null) return;
+            popupObj.SetActive(false);
+            popupObj.transform.SetParent(transform, false);
+            if (_popupPool.Count < MaxPooledPopups)
+            {
+                _popupPool.Push(popupObj);
+            }
+            else
+            {
+                Destroy(popupObj);
+            }
+        }
+
+        private void SpawnFloatingPopup(string text, Vector3 startPos, Color color)
+        {
+            GameObject popupObj = RentPopup();
+            popupObj.transform.SetParent(null, true);
+            popupObj.transform.position = startPos;
+            popupObj.transform.localScale = Vector3.one * 0.6f;
+
+            Text txt = popupObj.GetComponent<Text>();
+            txt.text = text;
+            txt.color = color;
 
             StartCoroutine(AnimateFloatingPopup(popupObj, startPos));
         }
@@ -166,7 +316,152 @@ namespace Tetriblox.Presentation.Game
                 yield return null;
             }
 
-            if (popupObj != null) Destroy(popupObj);
+            ReturnPopup(popupObj);
+        }
+
+        /// <summary>
+        /// World-space equivalent of WorldMapPresenter.BuildBackground (sky gradient, near/far
+        /// silhouettes, fog band) - the Gameplay screen never had a themed background at all
+        /// before Sprint 12. Uses SpriteRenderers (not UI Images) since the grid itself renders
+        /// in world space via an orthographic camera, not a ScreenSpaceOverlay canvas.
+        /// </summary>
+        private void BuildGameplayBackground()
+        {
+            if (_worldTheme == null) return;
+
+            GameObject bgRoot = new GameObject("GameplayBackground");
+            bgRoot.transform.SetParent(transform, false);
+
+            // Sky gradient - a tall vertical-gradient strip stretched wide, well behind the grid.
+            GameObject skyObj = new GameObject("SkyGradient", typeof(SpriteRenderer));
+            skyObj.transform.SetParent(bgRoot.transform, false);
+            skyObj.transform.localPosition = new Vector3(0f, 0f, 1f);
+            SpriteRenderer skySr = skyObj.GetComponent<SpriteRenderer>();
+            Texture2D skyTex = UIDesignSystem.MakeGradientTexture(_worldTheme.SkyBottom, _worldTheme.SkyTop, 2, 64);
+            skySr.sprite = Sprite.Create(skyTex, new Rect(0, 0, 2, 64), new Vector2(0.5f, 0.5f), 1f);
+            skySr.sortingOrder = -10;
+            skyObj.transform.localScale = new Vector3(50f, 1f, 1f);
+
+            // Near/far silhouettes, same soft-top-edge technique as WorldMapPresenter's.
+            CreateWorldSilhouette(bgRoot.transform, _worldTheme.SilhouetteFarColor, height: 9f, yPos: -3f, sortingOrder: -8, driftSpeed: 0.06f);
+            CreateWorldSilhouette(bgRoot.transform, _worldTheme.SilhouetteNearColor, height: 6f, yPos: -7f, sortingOrder: -7, driftSpeed: 0.15f);
+
+            // Fog band - a translucent horizontal strip.
+            GameObject fogObj = new GameObject("FogBand", typeof(SpriteRenderer));
+            fogObj.transform.SetParent(bgRoot.transform, false);
+            fogObj.transform.localPosition = new Vector3(0f, 1f, 0.5f);
+            SpriteRenderer fogSr = fogObj.GetComponent<SpriteRenderer>();
+            Texture2D fogTex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            Color fogColor = _worldTheme.FogColor;
+            fogColor.a = _worldTheme.FogAlpha;
+            for (int x = 0; x < 2; x++) for (int y = 0; y < 2; y++) fogTex.SetPixel(x, y, fogColor);
+            fogTex.Apply();
+            fogSr.sprite = Sprite.Create(fogTex, new Rect(0, 0, 2, 2), new Vector2(0.5f, 0.5f), 1f);
+            fogSr.sortingOrder = -6;
+            fogObj.transform.localScale = new Vector3(50f, 4f, 1f);
+
+            // Ambient lighting tint - a faint full-screen wash of the world's atmosphere color,
+            // sitting just behind the grid so each world reads with a subtly different "mood"
+            // (Part 10 theme override) without touching the block sprites themselves.
+            GameObject lightObj = new GameObject("AmbientLightTint", typeof(SpriteRenderer));
+            lightObj.transform.SetParent(bgRoot.transform, false);
+            lightObj.transform.localPosition = new Vector3(0f, 0f, 0.2f);
+            SpriteRenderer lightSr = lightObj.GetComponent<SpriteRenderer>();
+            Texture2D lightTex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            Color lightColor = _worldTheme.AmbientParticleColor;
+            lightColor.a = 0.08f;
+            for (int x = 0; x < 2; x++) for (int y = 0; y < 2; y++) lightTex.SetPixel(x, y, lightColor);
+            lightTex.Apply();
+            lightSr.sprite = Sprite.Create(lightTex, new Rect(0, 0, 2, 2), new Vector2(0.5f, 0.5f), 1f);
+            lightSr.sortingOrder = -3;
+            lightObj.transform.localScale = new Vector3(50f, 30f, 1f);
+
+            // A few slow ambient particles drifting behind the board, reusing ParticleManager's
+            // existing world-space burst rather than building a bespoke drift system.
+            StartCoroutine(SpawnAmbientBackgroundParticles());
+        }
+
+        private void CreateWorldSilhouette(Transform parent, Color color, float height, float yPos, int sortingOrder, float driftSpeed = 0f)
+        {
+            GameObject obj = new GameObject("Silhouette", typeof(SpriteRenderer));
+            obj.transform.SetParent(parent, false);
+            obj.transform.localPosition = new Vector3(0f, yPos, 0.8f);
+
+            int texHeight = 64;
+            Texture2D tex = new Texture2D(2, texHeight, TextureFormat.RGBA32, false);
+            for (int y = 0; y < texHeight; y++)
+            {
+                float edgeFade = Mathf.Clamp01((float)y / 12f); // soft top edge
+                for (int x = 0; x < 2; x++) tex.SetPixel(x, y, new Color(color.r, color.g, color.b, edgeFade * color.a));
+            }
+            tex.Apply();
+
+            float pixelsPerUnit = texHeight / height; // sprite is exactly `height` world units tall at scale 1
+            SpriteRenderer sr = obj.GetComponent<SpriteRenderer>();
+            sr.sprite = Sprite.Create(tex, new Rect(0, 0, 2, texHeight), new Vector2(0.5f, 0f), pixelsPerUnit);
+            sr.sortingOrder = sortingOrder;
+
+            // Stretch to a generous fixed world-unit width (100) regardless of aspect ratio -
+            // base sprite width at scale 1 is (2 / pixelsPerUnit) world units.
+            float baseWidth = 2f / pixelsPerUnit;
+            obj.transform.localScale = new Vector3(100f / baseWidth, 1f, 1f);
+
+            // Classic parallax: layers drift horizontally at different speeds for a sense of
+            // depth. The camera itself never moves in this game, so depth comes from the
+            // background layers moving independently rather than from camera-follow.
+            if (driftSpeed != 0f) StartCoroutine(DriftHorizontally(obj.transform, driftSpeed));
+        }
+
+        private IEnumerator DriftHorizontally(Transform target, float speed)
+        {
+            while (target != null)
+            {
+                target.localPosition += new Vector3(speed * Time.deltaTime, 0f, 0f);
+                if (Mathf.Abs(target.localPosition.x) > 15f)
+                {
+                    target.localPosition = new Vector3(-Mathf.Sign(target.localPosition.x) * 15f, target.localPosition.y, target.localPosition.z);
+                }
+                yield return null;
+            }
+        }
+
+        private IEnumerator SpawnAmbientBackgroundParticles()
+        {
+            while (this != null && enabled)
+            {
+                float x = UnityEngine.Random.Range(-9f, 9f);
+                float y = UnityEngine.Random.Range(-6f, 6f);
+                ParticleManager.Instance.PlayMenuAmbient(new Vector3(x, y, 2f));
+                yield return new WaitForSeconds(UnityEngine.Random.Range(2.5f, 5f));
+            }
+        }
+
+        /// <summary>
+        /// LaserTile's real activation timing lives in the deterministic Puzzle-layer simulation
+        /// (interval/turn-count based) with no Presentation-facing event - rather than plumbing
+        /// one through for this, a periodic scan-and-spark gives lasers visual life without
+        /// claiming to be perfectly synced to the exact beam-fire turn.
+        /// </summary>
+        private IEnumerator SpawnLaserAmbientSparks()
+        {
+            while (this != null && enabled && _engine != null)
+            {
+                yield return new WaitForSeconds(1.5f);
+                if (_engine == null) yield break;
+
+                var config = _engine.Board.Configuration;
+                for (int x = 0; x < config.Width; x++)
+                {
+                    for (int y = 0; y < config.Height; y++)
+                    {
+                        var cell = _engine.Board.GetCell(new Vector2I(x, y));
+                        if (cell.ObstacleType == "LaserTile")
+                        {
+                            ParticleManager.Instance.PlayLaserSparkEffect(GetWorldPosition(new Vector2I(x, y)));
+                        }
+                    }
+                }
+            }
         }
 
         private void InitializeGrid()
@@ -248,10 +543,11 @@ namespace Tetriblox.Presentation.Game
 
         private void GenerateProceduralSprites()
         {
+            if (_blockSprite != null) return; // Already built by an earlier instance - shared static assets.
+
             int size = 64; // Higher resolution for smoother round corners
             Texture2D blockTex = new Texture2D(size, size);
-            float r = 12f; // corner radius in pixels
-            
+
             // Clear to transparent
             for (int x = 0; x < size; x++)
             {
@@ -326,6 +622,9 @@ namespace Tetriblox.Presentation.Game
             blockTex.Apply();
             _blockSprite = Sprite.Create(blockTex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
             _iceBlockSprite = CreateIceBlockSprite(size);
+            _crackedSpriteLight = CreateCrackedBlockSprite(size, blockTex, severity: 0.4f);
+            _crackedSpriteHeavy = CreateCrackedBlockSprite(size, blockTex, severity: 1f);
+            _starGlowSprite = CreateGlowRingSprite(size);
 
             // Generate the five empty sprites (sharp center, rounded corners for outer grid bounds)
             float cornerRadius = 24f; // Large rounded corners for the outer container boundary
@@ -433,6 +732,90 @@ namespace Tetriblox.Presentation.Game
 
             iceTex.Apply();
             return Sprite.Create(iceTex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+        }
+
+        /// <summary>
+        /// Damage-state variant of the base block sprite: same gradient/bevel/gloss look, with
+        /// jagged crack strokes darkened over it. Used for StoneBlock as its Integrity drops,
+        /// reinforcing the damage the game logic already tracks per cell.
+        /// </summary>
+        private Sprite CreateCrackedBlockSprite(int size, Texture2D baseTex, float severity)
+        {
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.SetPixels(baseTex.GetPixels());
+
+            Vector2 center = new Vector2(size * 0.5f, size * 0.5f);
+            Vector2[] crackEnds =
+            {
+                new Vector2(size * 0.2f, size * 0.15f),
+                new Vector2(size * 0.8f, size * 0.78f),
+                new Vector2(size * 0.78f, size * 0.18f),
+            };
+            int strokeCount = severity >= 1f ? 3 : 2;
+            Color crackColor = new Color(0.08f, 0.08f, 0.08f, 0.85f * severity);
+
+            for (int i = 0; i < strokeCount; i++)
+            {
+                DrawLineOnTexture(tex, center, crackEnds[i], crackColor, thickness: 1.6f);
+            }
+
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+        }
+
+        /// <summary>Draws a thin anti-aliased line onto an already-opaque texture, skipping fully transparent pixels so the stroke stays clipped to the rounded block shape beneath it.</summary>
+        private static void DrawLineOnTexture(Texture2D tex, Vector2 a, Vector2 b, Color strokeColor, float thickness)
+        {
+            int size = tex.width;
+            Vector2 ab = b - a;
+            float abLenSq = Mathf.Max(0.0001f, ab.sqrMagnitude);
+
+            for (int x = 0; x < size; x++)
+            {
+                for (int y = 0; y < size; y++)
+                {
+                    Color existing = tex.GetPixel(x, y);
+                    if (existing.a <= 0.01f) continue;
+
+                    Vector2 p = new Vector2(x + 0.5f, y + 0.5f);
+                    float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / abLenSq);
+                    Vector2 closest = a + ab * t;
+                    float dist = Vector2.Distance(p, closest);
+
+                    if (dist <= thickness)
+                    {
+                        float strength = Mathf.Clamp01(1f - dist / thickness) * strokeColor.a;
+                        Color blended = Color.Lerp(existing, new Color(strokeColor.r, strokeColor.g, strokeColor.b, existing.a), strength);
+                        tex.SetPixel(x, y, blended);
+                    }
+                }
+            }
+        }
+
+        /// <summary>Soft radial glow ring, shown behind StarBlock cells as a gentle "special" highlight.</summary>
+        private Sprite CreateGlowRingSprite(int size)
+        {
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            float cx = size * 0.5f;
+            float cy = size * 0.5f;
+            float ringRadius = size * 0.42f;
+            float ringWidth = size * 0.14f;
+
+            for (int x = 0; x < size; x++)
+            {
+                for (int y = 0; y < size; y++)
+                {
+                    float dx = x - cx;
+                    float dy = y - cy;
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                    float ringDist = Mathf.Abs(dist - ringRadius);
+                    float alpha = Mathf.Clamp01(1f - ringDist / ringWidth);
+                    tex.SetPixel(x, y, new Color(1f, 0.92f, 0.4f, alpha * 0.85f));
+                }
+            }
+
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
         }
 
         private Sprite CreateEmptyCellSprite(int size, bool roundBL, bool roundBR, bool roundTL, bool roundTR, float emptyR)
@@ -599,16 +982,53 @@ namespace Tetriblox.Presentation.Game
                 StartCoroutine(JuiceShatterAnimation(sr.transform));
             }
 
+            // TNT detonation: the primary blast cell empties itself before clearing its 3x3
+            // radius (see TntBlock.OnCleared) - a cell that was TntBlock and is now unoccupied
+            // just detonated.
+            _lastObstacleType.TryGetValue(pos, out string? previousObstacleType);
+            if (previousObstacleType == "TntBlock" && !state.IsOccupied)
+            {
+                ParticleManager.Instance.PlayExplosionEffect(GetWorldPosition(pos));
+                ParticleManager.Instance.PlaySmokeEffect(GetWorldPosition(pos));
+            }
+
+            // Portal teleport: the moved block is always at position+Up relative to the portal
+            // cell itself (see PortalTile.OnTurnFinished) - a pure occupied<->empty flip directly
+            // above a PortalTile is a teleport in or out.
+            _lastOccupied.TryGetValue(pos, out bool wasOccupied);
+            if (wasOccupied != state.IsOccupied)
+            {
+                Vector2I belowPos = pos + Vector2I.Down;
+                if (_engine.Board.IsWithinBounds(belowPos) && _engine.Board.GetCell(belowPos).ObstacleType == "PortalTile")
+                {
+                    ParticleManager.Instance.PlayPortalEffect(GetWorldPosition(pos));
+                }
+            }
+            _lastOccupied[pos] = state.IsOccupied;
+            _lastObstacleType[pos] = state.IsOccupied ? state.ObstacleType : null;
+
             if (state.IsOccupied)
             {
                 if (state.ObstacleType == "IceBlock")
                 {
                     sr.sprite = _iceBlockSprite != null ? _iceBlockSprite : _blockSprite;
                 }
+                else if (state.ObstacleType == "StoneBlock" && state.Integrity <= 1 && _crackedSpriteHeavy != null)
+                {
+                    sr.sprite = _crackedSpriteHeavy;
+                }
+                else if (state.ObstacleType == "StoneBlock" && state.Integrity == 2 && _crackedSpriteLight != null)
+                {
+                    sr.sprite = _crackedSpriteLight;
+                }
                 else
                 {
                     sr.sprite = _blockSprite;
                 }
+
+                // Soft glow ring behind StarBlock cells - lazily created the same way the
+                // obstacle emoji TextOverlay child is, so non-star cells pay no extra cost.
+                UpdateStarGlow(sr, state.ObstacleType == "StarBlock");
 
                 if (!string.IsNullOrEmpty(state.ObstacleType))
                 {
@@ -643,7 +1063,7 @@ namespace Tetriblox.Presentation.Game
 
                 // Dynamic 3D Text Overlay for Obstacles
                 Transform overlayTextTransform = sr.transform.Find("TextOverlay");
-                TextMesh tm = null;
+                TextMesh? tm = null;
                 if (overlayTextTransform != null)
                 {
                     tm = overlayTextTransform.GetComponent<TextMesh>();
@@ -708,6 +1128,7 @@ namespace Tetriblox.Presentation.Game
                     TextMesh tm = overlayTextTransform.GetComponent<TextMesh>();
                     if (tm != null) tm.text = "";
                 }
+                UpdateStarGlow(sr, false);
                 int width = _engine.Board.Configuration.Width;
                 int height = _engine.Board.Configuration.Height;
                 if (pos.X == 0 && pos.Y == 0) sr.sprite = _emptySpriteBL;
@@ -718,6 +1139,33 @@ namespace Tetriblox.Presentation.Game
 
                 sr.color = Color.white;
             }
+        }
+
+        /// <summary>Shows/hides a lazily-created glow-ring child renderer behind a StarBlock cell.</summary>
+        private void UpdateStarGlow(SpriteRenderer cellRenderer, bool shouldShow)
+        {
+            if (_starGlowSprite == null) return;
+
+            Transform glowTransform = cellRenderer.transform.Find("StarGlow");
+            if (!shouldShow)
+            {
+                if (glowTransform != null) glowTransform.gameObject.SetActive(false);
+                return;
+            }
+
+            if (glowTransform == null)
+            {
+                GameObject glowObj = new GameObject("StarGlow", typeof(SpriteRenderer));
+                glowObj.transform.SetParent(cellRenderer.transform, false);
+                glowObj.transform.localPosition = new Vector3(0f, 0f, 0.1f); // Behind the block sprite
+                glowObj.transform.localScale = Vector3.one * 1.3f;
+                SpriteRenderer glowSr = glowObj.GetComponent<SpriteRenderer>();
+                glowSr.sprite = _starGlowSprite;
+                glowSr.sortingOrder = cellRenderer.sortingOrder - 1;
+                glowTransform = glowObj.transform;
+            }
+
+            glowTransform.gameObject.SetActive(true);
         }
 
         private void LateUpdate()
@@ -837,8 +1285,32 @@ namespace Tetriblox.Presentation.Game
             );
         }
 
+        /// <summary>
+        /// Accessibility: "None"/"Protanopia"/"Deuteranopia"/"Tritanopia", set once from
+        /// PlayerSettings.ColorBlindMode rather than threading it through every call site.
+        /// </summary>
+        public static string ColorBlindMode = "None";
+
         public static Color GetColorForPiece(TetrominoType type)
         {
+            if (ColorBlindMode != "None")
+            {
+                // A single Okabe-Ito-inspired colorblind-safe palette applied for any mode -
+                // distinguishable under protanopia/deuteranopia/tritanopia alike, rather than
+                // three separate remaps that would need per-type playtesting to validate.
+                return type switch
+                {
+                    TetrominoType.I => new Color(0.337f, 0.706f, 0.914f), // Sky Blue
+                    TetrominoType.O => new Color(0.941f, 0.894f, 0.259f), // Yellow
+                    TetrominoType.T => new Color(0.800f, 0.475f, 0.655f), // Reddish Purple
+                    TetrominoType.S => new Color(0.000f, 0.620f, 0.451f), // Bluish Green
+                    TetrominoType.Z => new Color(0.835f, 0.369f, 0.000f), // Vermillion
+                    TetrominoType.J => new Color(0.000f, 0.447f, 0.698f), // Blue
+                    TetrominoType.L => new Color(0.902f, 0.624f, 0.000f), // Orange
+                    _ => Color.white
+                };
+            }
+
             return type switch
             {
                 TetrominoType.I => new Color(0.22f, 0.74f, 0.97f), // Sky Blue
@@ -854,8 +1326,12 @@ namespace Tetriblox.Presentation.Game
 
         private Color GetColorForTheme(int index)
         {
-            if (index < 0 || index >= 7) return Color.gray;
-            return GetColorForPiece((TetrominoType)index);
+            Color pieceColor = (index < 0 || index >= 7) ? Color.gray : GetColorForPiece((TetrominoType)index);
+            if (_worldTheme == null) return pieceColor;
+
+            // Subtle blend only - piece-type color identity (I=cyan, O=yellow, etc.) stays
+            // recognizable, the world's ambient accent just tints it slightly.
+            return Color.Lerp(pieceColor, _worldTheme.AmbientParticleColor, 0.15f);
         }
 
         private IEnumerator AnimateActiveSpawnScale()
@@ -924,6 +1400,11 @@ namespace Tetriblox.Presentation.Game
             {
                 _eventBus.Unsubscribe<PieceLockedEvent>(OnPieceLockedJuice);
                 _eventBus.Unsubscribe<LineClearedEvent>(OnLinesClearedJuice);
+                _eventBus.Unsubscribe<DestroyObstacleObjectiveEvent>(OnObstacleDestroyedJuice);
+                _eventBus.Unsubscribe<VictoryEvent>(OnVictoryJuice);
+                _eventBus.Unsubscribe<BossHpChangedEvent>(OnBossHpChangedJuice);
+                _eventBus.Unsubscribe<BossDefeatedEvent>(OnBossDefeatedJuice);
+                _eventBus.Unsubscribe<CollectiblePickedEvent>(OnCollectiblePickedJuice);
             }
         }
 

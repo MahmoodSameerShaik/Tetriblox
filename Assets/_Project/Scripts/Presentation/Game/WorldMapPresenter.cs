@@ -9,7 +9,9 @@ using Tetriblox.Infrastructure.State;
 using Tetriblox.Services.Save;
 using Tetriblox.Presentation.Theme;
 using Tetriblox.Presentation.Animations;
+using Tetriblox.Puzzle.Economy;
 using Tetriblox.Puzzle.Levels;
+using Tetriblox.Puzzle.Missions;
 
 namespace Tetriblox.Presentation.Game
 {
@@ -24,14 +26,15 @@ namespace Tetriblox.Presentation.Game
         private ISaveService? _saveService;
         private IGameStateMachine? _stateMachine;
 
-        public static string SelectedLevelId = "level001";
+        public static string SelectedLevelId = "level_1_01";
 
         // UI references updated each frame
         private Text? _keysText;
         private Text? _timerText;
+        private Text? _chestButtonText;
         private GameObject? _canvasObj;
-        private Font? _titleFont;
-        private Font? _bodyFont;
+        private Font _titleFont = null!;
+        private Font _bodyFont = null!;
         private GameObject? _detailPopupObj;
         private ScrollRect? _scrollRect;
 
@@ -120,8 +123,90 @@ namespace Tetriblox.Presentation.Game
             // ── Scroll area with winding path + nodes ──────
             BuildScrollArea(canvasObj.transform, isPortrait, virtualWidth, virtualHeight);
 
+            // ── Global bottom navigation (same bar shown in Settings) ──
+            BuildBottomNav(canvasObj.transform);
+
             // ── Auto scroll to current level ───────────────
             StartCoroutine(AutoScrollToCurrentLevel());
+
+            // Sprint 14: respect notches/Dynamic Island/gesture-nav insets. Wraps everything built
+            // above (background/header/scroll area/bottom nav); popups later parented directly
+            // under _canvasObj.transform intentionally bypass this (full-screen modal backdrops).
+            SafeAreaController.WrapExistingChildren(canvasObj.transform);
+        }
+
+        private void BuildBottomNav(Transform parent)
+        {
+            if (_titleFont == null || _bodyFont == null) return;
+
+            var bootstrapper = FindFirstObjectByType<Bootstrapper>();
+            var boosterShopManager = bootstrapper?.Container.Resolve<BoosterShopManager>();
+            var missionManager = bootstrapper?.Container.Resolve<MissionManager>();
+            var inventoryService = bootstrapper?.Container.Resolve<Tetriblox.Puzzle.Boosters.IInventoryService>();
+            Font titleFont = _titleFont;
+            Font bodyFont = _bodyFont;
+
+            BottomNavBar.Create(parent, bodyFont, BottomNavBar.Tab.None,
+                onShop: () =>
+                {
+                    if (boosterShopManager != null && _saveService != null)
+                        ShopPresenter.Create(parent, boosterShopManager, _saveService, titleFont, bodyFont);
+                },
+                onMissions: () =>
+                {
+                    if (missionManager != null)
+                        MissionPresenter.Create(parent, missionManager, titleFont, bodyFont);
+                },
+                onHome: () =>
+                {
+                    if (_stateMachine != null) _stateMachine.TransitionTo<MainMenuState>();
+                    SceneTransition.LoadScene("MainMenu");
+                },
+                onInventory: () =>
+                {
+                    if (inventoryService != null)
+                        InventoryPresenter.Create(parent, inventoryService, titleFont, bodyFont);
+                },
+                onSettings: () => SettingsPresenter.Create(parent, boosterShopManager, missionManager, titleFont, bodyFont));
+        }
+
+        private void OpenNextChest(Transform parent)
+        {
+            if (_saveService == null || _titleFont == null || _bodyFont == null) return;
+            var saveData = _saveService.CurrentSaveData;
+
+            if (saveData.Inventory.OwnedChests.Count == 0)
+            {
+                if (_chestButtonText != null)
+                {
+                    string original = _chestButtonText.text;
+                    _chestButtonText.text = "NO CHESTS";
+                    _chestButtonText.color = Color.red;
+                    StartCoroutine(RestoreChestButtonText(original));
+                }
+                return;
+            }
+
+            var bootstrapper = FindFirstObjectByType<Bootstrapper>();
+            var chestManager = bootstrapper?.Container.Resolve<Tetriblox.Puzzle.Economy.ChestManager>();
+            if (chestManager == null) return;
+
+            string chestType = saveData.Inventory.OwnedChests[0];
+            var result = chestManager.OpenChest(chestType);
+            if (result != null)
+            {
+                ChestOpeningSequence.Create(parent, result, _titleFont, _bodyFont, onClose: () => UpdateHeaderUI());
+            }
+        }
+
+        private IEnumerator RestoreChestButtonText(string original)
+        {
+            yield return new WaitForSeconds(1.2f);
+            if (_chestButtonText != null)
+            {
+                _chestButtonText.color = new Color(1f, 0.85f, 0.3f, 1f);
+            }
+            UpdateHeaderUI();
         }
 
         // ─────────────────────────────────────────────────────
@@ -251,8 +336,30 @@ namespace Tetriblox.Presentation.Game
             RectTransform worldRt = worldLbl.GetComponent<RectTransform>();
             worldRt.anchorMin = new Vector2(0.5f, 0.5f);
             worldRt.anchorMax = new Vector2(0.5f, 0.5f);
-            worldRt.sizeDelta = new Vector2(300f, 80f);
-            worldRt.anchoredPosition = Vector2.zero;
+            worldRt.sizeDelta = new Vector2(300f, 70f);
+            worldRt.anchoredPosition = new Vector2(0, 15);
+
+            // Sprint 15: world-completion badge. WorldCompletionRecord was already written on boss
+            // victory (GameController.cs) but never read/displayed anywhere - this is the first
+            // consumer of that data.
+            string currentWorldId = $"world_{world}";
+            var worldCompletion = saveData.Progress.CompletedWorlds.Find(w => w.WorldId == currentWorldId);
+            if (worldCompletion != null && worldCompletion.Completed)
+            {
+                GameObject badgeObj = new GameObject("WorldCompleteBadge", typeof(RectTransform), typeof(Text));
+                badgeObj.transform.SetParent(headerObj.transform, false);
+                Text badgeTxt = badgeObj.GetComponent<Text>();
+                badgeTxt.text = worldCompletion.BossDefeated ? "👑 WORLD CONQUERED" : "✓ WORLD COMPLETE";
+                badgeTxt.font = _bodyFont;
+                badgeTxt.fontSize = 16;
+                badgeTxt.color = worldCompletion.BossDefeated ? new Color(1f, 0.85f, 0.2f, 1f) : new Color(0.5f, 0.9f, 0.6f, 1f);
+                badgeTxt.alignment = TextAnchor.MiddleCenter;
+                RectTransform badgeRt = badgeObj.GetComponent<RectTransform>();
+                badgeRt.anchorMin = new Vector2(0.5f, 0.5f);
+                badgeRt.anchorMax = new Vector2(0.5f, 0.5f);
+                badgeRt.anchoredPosition = new Vector2(0, -40);
+                badgeRt.sizeDelta = new Vector2(300f, 24f);
+            }
 
             // ── Left World Arrow (next to world name) ──
             if (world > 1)
@@ -281,7 +388,7 @@ namespace Tetriblox.Presentation.Game
                 {
                     saveData.Progress.CurrentWorld = world - 1;
                     _saveService.Save();
-                    UnityEngine.SceneManagement.SceneManager.LoadScene("WorldMap");
+                    SceneTransition.LoadScene("WorldMap");
                 };
             }
 
@@ -318,7 +425,7 @@ namespace Tetriblox.Presentation.Game
                     {
                         saveData.Progress.CurrentWorld = world + 1;
                         _saveService.Save();
-                        UnityEngine.SceneManagement.SceneManager.LoadScene("WorldMap");
+                        SceneTransition.LoadScene("WorldMap");
                     };
                 }
             }
@@ -397,30 +504,61 @@ namespace Tetriblox.Presentation.Game
             timerRt.anchoredPosition = new Vector2(0f, 10f);
             timerRt.sizeDelta = new Vector2(0f, 30f);
 
-            // Admin button (right)
-            GameObject adminObj = new GameObject("AdminButton", typeof(RectTransform), typeof(Image), typeof(Button));
-            adminObj.transform.SetParent(headerObj.transform, false);
-            RectTransform adminRt = adminObj.GetComponent<RectTransform>();
-            adminRt.anchorMin = new Vector2(1f, 0.5f);
-            adminRt.anchorMax = new Vector2(1f, 0.5f);
-            adminRt.pivot     = new Vector2(1f, 0.5f);
-            adminRt.anchoredPosition = new Vector2(-25f, 0f);
-            adminRt.sizeDelta = new Vector2(140f, 54f);
-            UIDesignSystem.StyleGhostButton(adminObj.GetComponent<Image>(), Color.white);
+            // Chest button (left of Keys) - opens the next unopened chest via ChestManager, which
+            // was granted through RewardService.GrantReward(RewardType.Chest, ...) on boss/victory
+            // drops but previously had no way to actually be opened anywhere in the UI.
+            GameObject chestObj = new GameObject("ChestButton", typeof(RectTransform), typeof(Image), typeof(Button));
+            chestObj.transform.SetParent(headerObj.transform, false);
+            RectTransform chestRt = chestObj.GetComponent<RectTransform>();
+            chestRt.anchorMin = new Vector2(1f, 0.5f);
+            chestRt.anchorMax = new Vector2(1f, 0.5f);
+            chestRt.pivot     = new Vector2(1f, 0.5f);
+            chestRt.anchoredPosition = new Vector2(-430f, 0f);
+            chestRt.sizeDelta = new Vector2(180f, 80f);
+            UIDesignSystem.StyleGhostButton(chestObj.GetComponent<Image>(), new Color(1f, 0.82f, 0.2f, 1f));
 
-            GameObject adminTxtObj = new GameObject("Text", typeof(RectTransform), typeof(Text));
-            adminTxtObj.transform.SetParent(adminObj.transform, false);
-            Text adminTxt = adminTxtObj.GetComponent<Text>();
-            adminTxt.text = "ADMIN";
-            adminTxt.font = _bodyFont;
-            adminTxt.fontSize = 20;
-            adminTxt.color = new Color(0.7f, 0.7f, 0.8f, 1f);
-            adminTxt.alignment = TextAnchor.MiddleCenter;
-            RectTransform adminTxtRt = adminTxtObj.GetComponent<RectTransform>();
-            adminTxtRt.anchorMin = Vector2.zero;
-            adminTxtRt.anchorMax = Vector2.one;
-            adminTxtRt.sizeDelta = Vector2.zero;
-            adminObj.GetComponent<Button>().onClick.AddListener(AdminToggle);
+            GameObject chestTxtObj = new GameObject("Text", typeof(RectTransform), typeof(Text));
+            chestTxtObj.transform.SetParent(chestObj.transform, false);
+            _chestButtonText = chestTxtObj.GetComponent<Text>();
+            _chestButtonText.font = _bodyFont;
+            _chestButtonText.fontSize = 20;
+            _chestButtonText.color = new Color(1f, 0.85f, 0.3f, 1f);
+            _chestButtonText.alignment = TextAnchor.MiddleCenter;
+            RectTransform chestTxtRt = chestTxtObj.GetComponent<RectTransform>();
+            chestTxtRt.anchorMin = Vector2.zero;
+            chestTxtRt.anchorMax = Vector2.one;
+            chestTxtRt.sizeDelta = Vector2.zero;
+
+            TouchButtonJuice chestJuice = chestObj.AddComponent<TouchButtonJuice>();
+            chestJuice.OnPressed = () => OpenNextChest(parent);
+
+            // Admin button (right) - dev/QA only, never built in release builds.
+            if (Debug.isDebugBuild)
+            {
+                GameObject adminObj = new GameObject("AdminButton", typeof(RectTransform), typeof(Image), typeof(Button));
+                adminObj.transform.SetParent(headerObj.transform, false);
+                RectTransform adminRt = adminObj.GetComponent<RectTransform>();
+                adminRt.anchorMin = new Vector2(1f, 0.5f);
+                adminRt.anchorMax = new Vector2(1f, 0.5f);
+                adminRt.pivot     = new Vector2(1f, 0.5f);
+                adminRt.anchoredPosition = new Vector2(-25f, 0f);
+                adminRt.sizeDelta = new Vector2(140f, 54f);
+                UIDesignSystem.StyleGhostButton(adminObj.GetComponent<Image>(), Color.white);
+
+                GameObject adminTxtObj = new GameObject("Text", typeof(RectTransform), typeof(Text));
+                adminTxtObj.transform.SetParent(adminObj.transform, false);
+                Text adminTxt = adminTxtObj.GetComponent<Text>();
+                adminTxt.text = "ADMIN";
+                adminTxt.font = _bodyFont;
+                adminTxt.fontSize = 20;
+                adminTxt.color = new Color(0.7f, 0.7f, 0.8f, 1f);
+                adminTxt.alignment = TextAnchor.MiddleCenter;
+                RectTransform adminTxtRt = adminTxtObj.GetComponent<RectTransform>();
+                adminTxtRt.anchorMin = Vector2.zero;
+                adminTxtRt.anchorMax = Vector2.one;
+                adminTxtRt.sizeDelta = Vector2.zero;
+                adminObj.GetComponent<Button>().onClick.AddListener(AdminToggle);
+            }
 
             UpdateHeaderUI();
         }
@@ -569,6 +707,10 @@ namespace Tetriblox.Presentation.Game
                 glowImg.color = glowColor;
                 SetSegmentTransform(glowObj.GetComponent<RectTransform>(), mid, dist, 32f, angle);
 
+                // Gentle "flowing" breathing pulse on completed paths - a cheap stand-in for an
+                // animated flow-along-the-path effect, giving the map a sense of life.
+                if (completed) StartCoroutine(PulsePathGlow(glowImg, glowColor.a));
+
                 // Main segment line
                 GameObject segObj = new GameObject($"PathSeg_{i}", typeof(RectTransform), typeof(Image));
                 segObj.transform.SetParent(contentRt, false);
@@ -578,6 +720,19 @@ namespace Tetriblox.Presentation.Game
 
                 // Store for unlock animation
                 _pathSegments[i] = segImg;
+            }
+        }
+
+        private IEnumerator PulsePathGlow(Image glowImg, float baseAlpha)
+        {
+            float phase = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+            while (glowImg != null)
+            {
+                float pulse = (Mathf.Sin(Time.time * 1.5f + phase) + 1f) * 0.5f; // 0..1
+                Color c = glowImg.color;
+                c.a = Mathf.Lerp(baseAlpha, baseAlpha * 1.8f, pulse);
+                glowImg.color = c;
+                yield return null;
             }
         }
 
@@ -618,7 +773,7 @@ namespace Tetriblox.Presentation.Game
                     cloudRt.anchoredPosition = midPos + new Vector2(offsetX, offsetY);
                     cloudRt.sizeDelta = new Vector2(180f + c * 40f, 60f + c * 10f);
                     cloudImg.sprite = UIDesignSystem.GetCircleSprite();
-                    cloudImg.color = new Color(_theme.FogColor.r, _theme.FogColor.g, _theme.FogColor.b, alphas[g] * 0.35f);
+                    cloudImg.color = new Color(_theme!.FogColor.r, _theme.FogColor.g, _theme.FogColor.b, alphas[g] * 0.35f);
                 }
             }
         }
@@ -778,7 +933,7 @@ namespace Tetriblox.Presentation.Game
             lbl.transform.SetParent(parent, false);
             Text t = lbl.GetComponent<Text>();
             t.text = text;
-            t.font = font;
+            t.font = font!;
             t.fontSize = fontSize;
             t.color = color;
             t.alignment = TextAnchor.MiddleCenter;
@@ -872,6 +1027,7 @@ namespace Tetriblox.Presentation.Game
             if (_nodeContainers.TryGetValue(prevLevel, out RectTransform prevRt))
             {
                 yield return StartCoroutine(AnimateStarReveal(prevRt));
+                if (_theme != null) UIParticleBurst.Spawn(prevRt, _theme.StarColor);
             }
 
             // 2. Light up the path segment leading to new level
@@ -886,6 +1042,7 @@ namespace Tetriblox.Presentation.Game
                 newRt.localScale = Vector3.zero;
                 yield return StartCoroutine(UIAnimation.TweenScale(newRt, Vector3.zero, Vector3.one * 1.15f, 0.35f, EasingType.EaseOutBack));
                 yield return StartCoroutine(UIAnimation.TweenScale(newRt, Vector3.one * 1.15f, Vector3.one, 0.2f, EasingType.EaseOutCubic));
+                if (_theme != null) UIParticleBurst.Spawn(newRt, _theme.NodeGlowColor);
             }
 
             // 4. "STAGE UNLOCKED" flash banner above new node
@@ -984,8 +1141,10 @@ namespace Tetriblox.Presentation.Game
             var record = saveData.Progress.CompletedLevels.Find(r => r.LevelId == levelId);
             if (record != null) { starsEarned = record.StarsEarned; highScore = record.HighScore; }
 
-            string stageNum = levelId.Replace("level", "");
-            int.TryParse(stageNum, out int stageIdx);
+            // levelId is shaped "level_{world}_{index:D2}" - the trailing segment is the
+            // per-world stage index also shown on the map node (see DrawNode's `index`).
+            string[] levelIdParts = levelId.Split('_');
+            int.TryParse(levelIdParts.Length > 0 ? levelIdParts[^1] : string.Empty, out int stageIdx);
 
             // ── Dim backdrop ─────────────────────────────────
             GameObject dimObj = new GameObject("PopupDim", typeof(RectTransform), typeof(Image));
@@ -1091,7 +1250,10 @@ namespace Tetriblox.Presentation.Game
                     SelectedLevelId = levelId;
                     if (_stateMachine != null)
                         _stateMachine.TransitionTo<GameplayState>();
-                    SceneTransition.LoadScene("Gameplay");
+                    // Sprint 14: the heaviest scene transition in the app (loading a full level's
+                    // board/theme/audio) - async with a progress bar instead of a synchronous
+                    // SceneManager.LoadScene blocking the main thread during the fade-to-black.
+                    LoadingManager.LoadSceneAsync("Gameplay");
                 }
                 else
                 {
@@ -1149,7 +1311,7 @@ namespace Tetriblox.Presentation.Game
             obj.transform.SetParent(parent, false);
             Text t = obj.GetComponent<Text>();
             t.text = text;
-            t.font = font;
+            t.font = font!;
             t.fontSize = fontSize;
             t.color = color;
             t.alignment = alignment;
@@ -1221,6 +1383,12 @@ namespace Tetriblox.Presentation.Game
             int keys = saveData.Inventory.Keys;
             _keysText.text = $"Keys  {keys}/10";
 
+            if (_chestButtonText != null)
+            {
+                int chestCount = saveData.Inventory.OwnedChests.Count;
+                _chestButtonText.text = chestCount > 0 ? $"🎁 Open x{chestCount}" : "🎁 Empty";
+            }
+
             if (keys < 10 && !string.IsNullOrEmpty(saveData.Progress.LastKeyRegenTime))
             {
                 if (DateTime.TryParse(saveData.Progress.LastKeyRegenTime, null,
@@ -1252,7 +1420,7 @@ namespace Tetriblox.Presentation.Game
             saveData.Inventory.Keys = 10;
             _saveService.Save();
             Debug.Log($"[ADMIN] Unlocked all {totalLevels} levels, all {totalWorlds} worlds, and refilled keys.");
-            SceneManager.LoadScene("WorldMap");
+            SceneTransition.LoadScene("WorldMap");
         }
 
         private static void SetFullScreen(RectTransform rt)

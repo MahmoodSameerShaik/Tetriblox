@@ -61,9 +61,17 @@ namespace Tetriblox.Presentation.Theme
         public const int FontSizeBody = 16;
         public const int FontSizeSmall = 13;
 
+        /// <summary>
+        /// Accessibility: set once from PlayerSettings.HighContrastMode. Brightens the shared
+        /// secondary/accent text colors below (used across nearly every screen) so enabling it
+        /// in Settings propagates everywhere those colors are read, without touching each
+        /// presenter individually.
+        /// </summary>
+        public static bool HighContrastMode = false;
+
         public static readonly Color TextPrimaryColor = Color.white;
-        public static readonly Color TextSecondaryColor = new Color(0.545f, 0.576f, 0.776f, 1f);
-        public static readonly Color TextAccentGoldColor = new Color(1f, 0.8f, 0.2f, 1f);
+        public static Color TextSecondaryColor => HighContrastMode ? new Color(0.82f, 0.85f, 0.95f, 1f) : new Color(0.545f, 0.576f, 0.776f, 1f);
+        public static Color TextAccentGoldColor => HighContrastMode ? new Color(1f, 0.88f, 0.35f, 1f) : new Color(1f, 0.8f, 0.2f, 1f);
         public static readonly Color TextAccentCyanColor = new Color(0.38f, 0.88f, 1f, 1f);
         #endregion
 

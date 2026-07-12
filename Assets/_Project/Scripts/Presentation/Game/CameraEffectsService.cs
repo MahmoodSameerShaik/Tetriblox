@@ -14,7 +14,27 @@ namespace Tetriblox.Presentation.Game
 
     public class CameraEffectsService : MonoBehaviour, ICameraEffectsService
     {
-        public static CameraEffectsService? Instance { get; private set; }
+        private static CameraEffectsService? _instance;
+
+        // Nothing in the project ever added this component to a scene, so every existing
+        // Instance?.PlayX(...) call site was a silent no-op - auto-create on first access,
+        // matching the exact fallback pattern ParticleManager.Instance already uses.
+        public static CameraEffectsService? Instance
+        {
+            get
+            {
+                if (_instance == null)
+                {
+                    _instance = FindFirstObjectByType<CameraEffectsService>();
+                    if (_instance == null)
+                    {
+                        GameObject obj = new GameObject("CameraEffectsService");
+                        _instance = obj.AddComponent<CameraEffectsService>();
+                    }
+                }
+                return _instance;
+            }
+        }
 
         private Vector3 _originalPos;
         private Camera? _mainCamera;
@@ -23,11 +43,28 @@ namespace Tetriblox.Presentation.Game
 
         private void Awake()
         {
-            Instance = this;
+            if (_instance != null && _instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+            _instance = this;
             _mainCamera = Camera.main;
             if (_mainCamera != null)
             {
                 _originalPos = _mainCamera.transform.position;
+            }
+        }
+
+        private void Update()
+        {
+            // Camera.main can resolve later than this component's Awake() (e.g. if the gameplay
+            // camera is created after this singleton auto-instantiates) - keep it current so
+            // shake/zoom don't silently no-op against a stale/null reference.
+            if (_mainCamera == null)
+            {
+                _mainCamera = Camera.main;
+                if (_mainCamera != null) _originalPos = _mainCamera.transform.position;
             }
         }
 
@@ -58,29 +95,38 @@ namespace Tetriblox.Presentation.Game
             StartCoroutine(FlashCoroutine(color, duration));
         }
 
+        private GameObject? _cachedFlashOverlay;
+        private UnityEngine.UI.Image? _cachedFlashImage;
+
         private IEnumerator FlashCoroutine(Color color, float duration)
         {
             var canvas = GameObject.Find("Canvas");
             if (canvas == null) yield break;
 
-            GameObject flashObj = new GameObject("FlashOverlay", typeof(RectTransform), typeof(UnityEngine.UI.Image));
-            flashObj.transform.SetParent(canvas.transform, false);
-            var rt = flashObj.GetComponent<RectTransform>();
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.sizeDelta = Vector2.zero;
+            // Reuse a single overlay object across every flash instead of creating/destroying one
+            // each time - only one flash plays at a time in practice.
+            if (_cachedFlashOverlay == null)
+            {
+                _cachedFlashOverlay = new GameObject("FlashOverlay", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                var rt = _cachedFlashOverlay.GetComponent<RectTransform>();
+                rt.anchorMin = Vector2.zero;
+                rt.anchorMax = Vector2.one;
+                rt.sizeDelta = Vector2.zero;
+                _cachedFlashImage = _cachedFlashOverlay.GetComponent<UnityEngine.UI.Image>();
+            }
 
-            var img = flashObj.GetComponent<UnityEngine.UI.Image>();
-            img.color = color;
+            _cachedFlashOverlay.transform.SetParent(canvas.transform, false);
+            _cachedFlashOverlay.SetActive(true);
+            _cachedFlashImage!.color = color;
 
             float elapsed = 0f;
             while (elapsed < duration)
             {
                 elapsed += Time.deltaTime;
-                img.color = new Color(color.r, color.g, color.b, (1f - (elapsed / duration)) * 0.4f); // Cap max alpha to 0.4 for gameplay visibility
+                _cachedFlashImage.color = new Color(color.r, color.g, color.b, (1f - (elapsed / duration)) * 0.4f); // Cap max alpha to 0.4 for gameplay visibility
                 yield return null;
             }
-            Destroy(flashObj);
+            _cachedFlashOverlay.SetActive(false);
         }
 
         public void PlayZoom(float magnitude, float duration)

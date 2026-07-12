@@ -1,0 +1,104 @@
+{
+  "Challenges": [
+    {
+      "Id": "daily_clear_15_lines",
+      "Description": "Clear 15 lines",
+      "ChallengeType": "ClearLines",
+      "TargetValue": 15,
+      "TargetItem": "",
+      "RewardType": "Coins",
+      "RewardAmount": 150,
+      "RewardItemId": ""
+    },
+    {
+      "Id": "daily_clear_25_lines",
+      "Description": "Clear 25 lines",
+      "ChallengeType": "ClearLines",
+      "TargetValue": 25,
+      "TargetItem": "",
+      "RewardType": "Coins",
+      "RewardAmount": 250,
+      "RewardItemId": ""
+    },
+    {
+      "Id": "daily_complete_level_10",
+      "Description": "Complete Level 10",
+      "ChallengeType": "CompleteLevel",
+      "TargetValue": 1,
+      "TargetItem": "level_1_10",
+      "RewardType": "Coins",
+      "RewardAmount": 200,
+      "RewardItemId": ""
+    },
+    {
+      "Id": "daily_win_no_boosters",
+      "Description": "Win a level without using any boosters",
+      "ChallengeType": "WinWithoutBoosters",
+      "TargetValue": 1,
+      "TargetItem": "",
+      "RewardType": "XP",
+      "RewardAmount": 50,
+      "RewardItemId": ""
+    },
+    {
+      "Id": "daily_reach_score_5000",
+      "Description": "Score 5000 points in a single level",
+      "ChallengeType": "ReachScore",
+      "TargetValue": 5000,
+      "TargetItem": "",
+      "RewardType": "Coins",
+      "RewardAmount": 200,
+      "RewardItemId": ""
+    },
+    {
+      "Id": "daily_reach_score_8000",
+      "Description": "Score 8000 points in a single level",
+      "ChallengeType": "ReachScore",
+      "TargetValue": 8000,
+      "TargetItem": "",
+      "RewardType": "Gems",
+      "RewardAmount": 8,
+      "RewardItemId": ""
+    },
+    {
+      "Id": "daily_destroy_10_ice",
+      "Description": "Destroy 10 Ice Blocks",
+      "ChallengeType": "DestroyObstacle",
+      "TargetValue": 10,
+      "TargetItem": "IceBlock",
+      "RewardType": "Gems",
+      "RewardAmount": 5,
+      "RewardItemId": ""
+    },
+    {
+      "Id": "daily_destroy_8_wood",
+      "Description": "Destroy 8 Wood Blocks",
+      "ChallengeType": "DestroyObstacle",
+      "TargetValue": 8,
+      "TargetItem": "WoodBlock",
+      "RewardType": "Coins",
+      "RewardAmount": 120,
+      "RewardItemId": ""
+    },
+    {
+      "Id": "daily_finish_under_3_min",
+      "Description": "Finish a level in under 3 minutes",
+      "ChallengeType": "CompleteUnderTime",
+      "TargetValue": 180,
+      "TargetItem": "",
+      "RewardType": "XP",
+      "RewardAmount": 60,
+      "RewardItemId": ""
+    },
+    {
+      "Id": "daily_finish_under_2_min",
+      "Description": "Finish a level in under 2 minutes",
+      "ChallengeType": "CompleteUnderTime",
+      "TargetValue": 120,
+      "TargetItem": "",
+      "RewardType": "Chest",
+      "RewardAmount": 1,
+      "RewardItemId": "Silver"
+    }
+  ]
+}

@@ -35,6 +35,16 @@ namespace Tetriblox.Presentation.Game
 
         private Tetriblox.Puzzle.Economy.RewardService? _rewardService;
         private Tetriblox.Puzzle.Missions.MissionManager? _missionManager;
+        private Tetriblox.Puzzle.Economy.BoosterShopManager? _boosterShopManager;
+        private Tetriblox.Puzzle.Challenges.DailyChallengeManager? _dailyChallengeManager;
+        private Tetriblox.Puzzle.Challenges.WeeklyChallengeManager? _weeklyChallengeManager;
+        private Tetriblox.Puzzle.Statistics.PlayerStatisticsTracker? _statisticsTracker;
+        private Tetriblox.Services.IAnalyticsService? _analyticsService;
+        private Tetriblox.Services.ILocalizationService? _localizationService;
+        private Tetriblox.Services.IPurchaseService? _purchaseService;
+        private Tetriblox.Services.IAdsService? _adsService;
+        private Tetriblox.Services.RemoteConfigManager? _remoteConfigManager;
+        private Tetriblox.Services.LocalLiveEventService? _liveEventService;
 
         private GameEngine? _engine;
         private PuzzleEngine? _puzzle;
@@ -54,6 +64,11 @@ namespace Tetriblox.Presentation.Game
 
         // States
         private bool _isPaused;
+
+        /// <summary>Read-only pause state, exposed for other components on the same GameObject
+        /// (e.g. WorldBackgroundAnimator) to gate their own per-frame work without duplicating pause logic.</summary>
+        public bool IsPaused => _isPaused;
+
         private bool _isGameOver;
         private bool _isVictory;
         private string _gameOverReason = "";
@@ -78,6 +93,19 @@ namespace Tetriblox.Presentation.Game
         private Text? _hintOverlayText;
         private Text? _goalsStatusText;
         private Text? _pauseGoalsText;
+
+        // Sprint 14: dirty-tracking so UpdateUIState() only touches Text.text (and rebuilds the
+        // objectives string) when the underlying value actually changed, instead of unconditionally
+        // every frame - avoids Unity's internal text-layout-dirty cost and per-frame string churn
+        // with no change to what gets displayed or when.
+        private string _lastUiScoreText = "";
+        private string _lastUiLinesText = "";
+        private string _lastUiLevelText = "";
+        private string _lastUiBoosterStatsText = "";
+        private string _lastUiTimeText = "";
+        private string _lastUiHintText = "";
+        private string _lastUiObjectivesText = "";
+        private readonly List<(string type, int current, bool completed)> _lastObjectiveSnapshot = new();
         private Text? _undoBtnText;
         private Text? _hintBtnText;
         private Text? _hudCurrencyText;
@@ -113,6 +141,8 @@ namespace Tetriblox.Presentation.Game
             var bootstrapper = FindFirstObjectByType<Bootstrapper>();
             if (bootstrapper == null)
             {
+                // Raw Debug.LogError is intentional here: ITetribloxLogger itself comes from
+                // bootstrapper's container, so there's nothing to route through yet.
                 Debug.LogError("[GAME_CONTROLLER] Bootstrapper instance not found!");
                 return;
             }
@@ -128,6 +158,16 @@ namespace Tetriblox.Presentation.Game
             _boosterManager = bootstrapper.Container.Resolve<BoosterManager>();
             _rewardService = bootstrapper.Container.Resolve<Tetriblox.Puzzle.Economy.RewardService>();
             _missionManager = bootstrapper.Container.Resolve<Tetriblox.Puzzle.Missions.MissionManager>();
+            _boosterShopManager = bootstrapper.Container.Resolve<Tetriblox.Puzzle.Economy.BoosterShopManager>();
+            _dailyChallengeManager = bootstrapper.Container.Resolve<Tetriblox.Puzzle.Challenges.DailyChallengeManager>();
+            _weeklyChallengeManager = bootstrapper.Container.Resolve<Tetriblox.Puzzle.Challenges.WeeklyChallengeManager>();
+            _statisticsTracker = bootstrapper.Container.Resolve<Tetriblox.Puzzle.Statistics.PlayerStatisticsTracker>();
+            _analyticsService = bootstrapper.Container.Resolve<Tetriblox.Services.IAnalyticsService>();
+            _localizationService = bootstrapper.Container.Resolve<Tetriblox.Services.ILocalizationService>();
+            _purchaseService = bootstrapper.Container.Resolve<Tetriblox.Services.IPurchaseService>();
+            _adsService = bootstrapper.Container.Resolve<Tetriblox.Services.IAdsService>();
+            _remoteConfigManager = bootstrapper.Container.Resolve<Tetriblox.Services.RemoteConfigManager>();
+            _liveEventService = bootstrapper.Container.Resolve<Tetriblox.Services.ILiveEventService>() as Tetriblox.Services.LocalLiveEventService;
 
             _engine = bootstrapper.Container.Resolve<GameEngine>();
             _puzzle = bootstrapper.Container.Resolve<PuzzleEngine>();
@@ -147,6 +187,14 @@ namespace Tetriblox.Presentation.Game
 
             LoadSelectedLevel();
             CreateUI();
+
+            // Sprint 15: shown once, ever - gated by PlayerProgress.HasSeenTutorial.
+            if (_saveService != null && _canvasObj != null)
+            {
+                Font tutorialTitleFont = GetBestFont("Fonts/Outfit-Bold", "LegacyRuntime.ttf");
+                Font tutorialBodyFont = GetBestFont("Fonts/Outfit-Regular", "LegacyRuntime.ttf");
+                TutorialPresenter.ShowIfFirstTime(_canvasObj.transform, _saveService, tutorialTitleFont, tutorialBodyFont);
+            }
         }
 
         private void OnTickIncrementedHandler(long tick)
@@ -171,8 +219,11 @@ namespace Tetriblox.Presentation.Game
                 }
             }
 
-            // Developer cheat hotkeys (Admin panel shortcuts)
-            HandleAdminCheats();
+            // Developer cheat hotkeys (Admin panel shortcuts) - never active in release builds.
+            if (Debug.isDebugBuild)
+            {
+                HandleAdminCheats();
+            }
 
             if (_isRunning && !_isPaused && !_isGameOver && !_isVictory)
             {
@@ -235,6 +286,8 @@ namespace Tetriblox.Presentation.Game
             _isGameOver = false;
             _isVictory = false;
             _hasHint = false;
+
+            _analyticsService?.LogEvent("level_attempt_started", new Dictionary<string, object> { { "level_id", selectedId } });
 
             // Sanitize old boss stage obstacle coordinates if present so row 0 is never blocked
             if (_currentLevel.InitialBoard != null)
@@ -376,13 +429,15 @@ namespace Tetriblox.Presentation.Game
             _isVictory = true;
             _isRunning = false;
 
+            CameraEffectsService.Instance?.PlayZoom(0.8f, 0.6f);
+
             if (_stateMachine != null)
             {
                 _stateMachine.TransitionTo<VictoryState>();
             }
 
             _victoryStars = StarEvaluator.Evaluate(
-                _currentLevel,
+                _currentLevel!,
                 _score,
                 _placementsCount,
                 _elapsedTimeSeconds,
@@ -392,6 +447,11 @@ namespace Tetriblox.Presentation.Game
 
             if (_saveService != null)
             {
+                // A single level win triggers several independent Save() calls below (reward
+                // grants, mission progress, challenge progress, stats tracker, plus the explicit
+                // Save() at the end) - batch them into one real disk write instead of 8-10.
+                _saveService.BeginBatch();
+
                 _replayRecorder?.StopRecording();
                 if (_currentLevel != null)
                 {
@@ -467,7 +527,7 @@ namespace Tetriblox.Presentation.Game
                         worldRec.BossDefeated = true;
 
                         // Unlock next world dynamically
-                        foreach (var nextWorld in _worldLoader.GetAllWorlds())
+                        foreach (var nextWorld in _worldLoader!.GetAllWorlds())
                         {
                             if (nextWorld.UnlockRequirement == currentWorld.WorldId)
                             {
@@ -521,9 +581,85 @@ namespace Tetriblox.Presentation.Game
                 if (isPerfectWin)
                     _missionManager?.UpdateMissionProgress("PerfectWin", 1);
 
+                // --- Sprint 11: Daily/weekly challenge progress + expanded statistics.
+                // Routed through direct calls (not VictoryEvent fields) because elapsed real
+                // time and booster-usage-this-session are Presentation-layer session state that
+                // the deterministic Puzzle-layer simulation never touches. ---
+                _dailyChallengeManager?.ReportLevelCompletion(levelId, _score, _elapsedTimeSeconds, isPerfectWin);
+                _weeklyChallengeManager?.ReportLevelCompletion(_victoryStars);
+                _statisticsTracker?.ReportLevelCompletion(_elapsedTimeSeconds, IsBoardFullyCleared());
+
                 saveData.Statistics.TotalStars += _victoryStars;
 
                 _saveService.Save();
+                _saveService.EndBatch();
+
+                _analyticsService?.LogEvent("level_complete", new Dictionary<string, object>
+                {
+                    { "level_id", levelId },
+                    { "stars", _victoryStars },
+                    { "score", _score },
+                    { "elapsed_seconds", _elapsedTimeSeconds },
+                    { "perfect_win", isPerfectWin }
+                });
+            }
+        }
+
+        /// <summary>True if every visible-height cell is empty - used for the PerfectClears statistic.</summary>
+        private bool IsBoardFullyCleared()
+        {
+            return _engine != null && _engine.Board.IsFullyEmpty();
+        }
+
+        // Sprint 15: retry tips shown on the Failure overlay. Selected deterministically by level
+        // id (not UnityEngine.Random) so retrying the same level shows a consistent tip rather
+        // than a jarring re-roll every attempt. Keys resolve through ILocalizationService; the
+        // English fallback text (used if the service isn't resolved) mirrors en.json exactly.
+        private static readonly (string Key, string EnglishFallback)[] RetryTips =
+        {
+            ("failure.tip.hold", "Tip: Use Hold to save a tricky piece for later instead of forcing a bad placement."),
+            ("failure.tip.undo", "Tip: Undo is free early on - don't be afraid to use it to recover from a mistake."),
+            ("failure.tip.combo", "Tip: Clearing multiple lines at once builds combo bonuses - plan ahead when you can."),
+            ("failure.tip.queue", "Tip: Watch the Next Queue so an awkward piece never catches you off guard."),
+            ("failure.tip.stack", "Tip: Keep your stack low and even - tall, uneven stacks run out of room fast."),
+            ("failure.tip.obstacles", "Tip: Obstacles often need a specific approach - check the objective panel for hints."),
+            ("failure.tip.hint", "Tip: The Hint booster can suggest a placement when you're stuck."),
+        };
+
+        private string GetRetryTipForLevel(string levelId)
+        {
+            int index = 0;
+            if (!string.IsNullOrEmpty(levelId))
+            {
+                int hash = 17;
+                unchecked
+                {
+                    foreach (char c in levelId) hash = hash * 31 + c;
+                }
+                index = Math.Abs(hash) % RetryTips.Length;
+            }
+
+            var (key, fallback) = RetryTips[index];
+            return _localizationService?.GetString(key) ?? fallback;
+        }
+
+        /// <summary>Sprint 15: reveals the 3 victory-star icons one at a time (PopIn, staggered)
+        /// instead of all appearing simultaneously. Earned stars are gold, unearned stay dim.</summary>
+        private System.Collections.IEnumerator RevealVictoryStars(Transform starsRow)
+        {
+            for (int i = 0; i < starsRow.childCount; i++)
+            {
+                Transform starT = starsRow.GetChild(i);
+                Text? starTxt = starT.GetComponent<Text>();
+                if (starTxt != null)
+                {
+                    bool earned = i < _victoryStars;
+                    starTxt.text = earned ? "★" : "☆";
+                    starTxt.color = earned ? UIDesignSystem.TextAccentGoldColor : new Color(0.4f, 0.42f, 0.5f, 0.6f);
+                }
+                starT.localScale = Vector3.zero;
+                UIAnimation.PopIn(starT, 0.3f);
+                yield return new WaitForSeconds(0.14f);
             }
         }
 
@@ -532,6 +668,8 @@ namespace Tetriblox.Presentation.Game
             _isGameOver = true;
             _isRunning = false;
             _gameOverReason = evt.Reason;
+
+            CameraEffectsService.Instance?.PlayShake(0.4f, 0.18f);
 
             _replayRecorder?.StopRecording();
             if (_currentLevel != null)
@@ -542,6 +680,8 @@ namespace Tetriblox.Presentation.Game
 
             if (_saveService != null)
             {
+                _saveService.BeginBatch();
+
                 var saveData = _saveService.CurrentSaveData;
                 string levelId = WorldMapPresenter.SelectedLevelId;
                 var record = saveData.Progress.CompletedLevels.Find(r => r.LevelId == levelId);
@@ -561,6 +701,14 @@ namespace Tetriblox.Presentation.Game
                 _missionManager?.UpdateMissionProgress("PlayLevels", 1);
 
                 _saveService.Save();
+                _saveService.EndBatch();
+
+                _analyticsService?.LogEvent("level_failed", new Dictionary<string, object>
+                {
+                    { "level_id", levelId },
+                    { "reason", string.IsNullOrEmpty(_gameOverReason) ? "Unknown" : _gameOverReason },
+                    { "elapsed_seconds", _elapsedTimeSeconds }
+                });
             }
         }
 
@@ -596,7 +744,7 @@ namespace Tetriblox.Presentation.Game
                         progress.CurrentWorld = (progress.CurrentWorld % totalWorlds) + 1;
                         _saveService.Save();
                         _logger?.Log(LogSeverity.Info, $"[ADMIN] Jumped to World {progress.CurrentWorld}.", "ADMIN");
-                        UnityEngine.SceneManagement.SceneManager.LoadScene("WorldMap");
+                        SceneTransition.LoadScene("WorldMap");
                     }
                 }
                 if (UnityEngine.Input.GetKeyDown(KeyCode.L))
@@ -607,7 +755,7 @@ namespace Tetriblox.Presentation.Game
                         progress.MaxUnlockedLevel = Mathf.Min(progress.MaxUnlockedLevel + 1, 125);
                         _saveService.Save();
                         _logger?.Log(LogSeverity.Info, $"[ADMIN] Level advanced. Max Unlocked: {progress.MaxUnlockedLevel}.", "ADMIN");
-                        UnityEngine.SceneManagement.SceneManager.LoadScene("WorldMap");
+                        SceneTransition.LoadScene("WorldMap");
                     }
                 }
                 if (UnityEngine.Input.GetKeyDown(KeyCode.V))
@@ -726,6 +874,119 @@ namespace Tetriblox.Presentation.Game
                     _rewardService?.GrantReward(Tetriblox.Puzzle.Economy.RewardType.XP, "xp", 500, "CheatConsole");
                     _logger?.Log(LogSeverity.Info, "[ADMIN] Granted 500 XP burst.", "ADMIN");
                     ToastNotificationQueue.Instance.ShowToast("CHEAT ACTIVATED", "+500 XP granted!", new Color(0.2f, 0.6f, 1f, 1f));
+                }
+
+                // ── Sprint 13 Online Services Admin Tools ──────────────────
+                if (UnityEngine.Input.GetKeyDown(KeyCode.A))
+                {
+                    // A = Fake Purchase (exercises the real duplicate-transaction guard)
+                    string txnId = Guid.NewGuid().ToString("N");
+                    _purchaseService?.PurchaseProduct("admin_test_product", txnId, success =>
+                    {
+                        _logger?.Log(LogSeverity.Info, $"[ADMIN] Fake purchase completed: {success}", "ADMIN");
+                        ToastNotificationQueue.Instance.ShowToast("CHEAT ACTIVATED", success ? "Fake purchase succeeded!" : "Fake purchase rejected!", new Color(0.2f, 0.8f, 0.9f, 1f));
+                    });
+                }
+                if (UnityEngine.Input.GetKeyDown(KeyCode.F))
+                {
+                    // F = Force Ads (rewarded)
+                    _adsService?.ShowRewarded("AdminForced", () =>
+                    {
+                        _logger?.Log(LogSeverity.Info, "[ADMIN] Forced rewarded ad completed.", "ADMIN");
+                        ToastNotificationQueue.Instance.ShowToast("CHEAT ACTIVATED", "Forced rewarded ad shown!", new Color(1f, 0.5f, 0.2f, 1f));
+                    });
+                }
+                if (UnityEngine.Input.GetKeyDown(KeyCode.O))
+                {
+                    // O = Simulate Offline Mode (toggle)
+                    Tetriblox.Services.NetworkSimulationState.ForceOffline = !Tetriblox.Services.NetworkSimulationState.ForceOffline;
+                    bool offline = Tetriblox.Services.NetworkSimulationState.ForceOffline;
+                    _logger?.Log(LogSeverity.Info, $"[ADMIN] Simulate offline mode: {offline}", "ADMIN");
+                    ToastNotificationQueue.Instance.ShowToast("CHEAT ACTIVATED", offline ? "Offline mode simulated!" : "Offline simulation disabled.", new Color(0.6f, 0.6f, 0.6f, 1f));
+                }
+                if (UnityEngine.Input.GetKeyDown(KeyCode.Y))
+                {
+                    // Y = Clear Cloud Save (resets the local sync timestamp/account sync marker)
+                    if (_saveService != null)
+                    {
+                        _saveService.CurrentSaveData.Account.LastSyncTime = string.Empty;
+                        _saveService.Save();
+                        _logger?.Log(LogSeverity.Info, "[ADMIN] Cleared cloud save sync timestamp.", "ADMIN");
+                        ToastNotificationQueue.Instance.ShowToast("CHEAT ACTIVATED", "Cloud save sync cleared!", new Color(0.4f, 0.7f, 1f, 1f));
+                    }
+                }
+                if (UnityEngine.Input.GetKeyDown(KeyCode.Z))
+                {
+                    // Z = Reset Economy (zero coins/gems)
+                    if (_saveService != null)
+                    {
+                        _saveService.CurrentSaveData.Inventory.Coins = 0;
+                        _saveService.CurrentSaveData.Inventory.Gems = 0;
+                        _saveService.Save();
+                        _logger?.Log(LogSeverity.Info, "[ADMIN] Economy reset: Coins and Diamonds zeroed.", "ADMIN");
+                        ToastNotificationQueue.Instance.ShowToast("CHEAT ACTIVATED", "Economy reset to 0!", new Color(0.9f, 0.2f, 0.2f, 1f));
+                    }
+                }
+                if (UnityEngine.Input.GetKeyDown(KeyCode.Q))
+                {
+                    // Q = Debug Remote Config (logs every current key/value)
+                    if (_remoteConfigManager != null)
+                    {
+                        _logger?.Log(LogSeverity.Info,
+                            $"[ADMIN] RemoteConfig: CoinMult={_remoteConfigManager.CoinRewardMultiplier}, GemMult={_remoteConfigManager.GemRewardMultiplier}, " +
+                            $"DailyLoginCoins={_remoteConfigManager.DailyLoginBaseCoins}, ChallengeRotation={_remoteConfigManager.ChallengeRotationEnabled}, " +
+                            $"DifficultyMult={_remoteConfigManager.GlobalDifficultyMultiplier}, AdBonusMult={_remoteConfigManager.RewardedAdCoinBonusMultiplier}", "ADMIN");
+                        ToastNotificationQueue.Instance.ShowToast("REMOTE CONFIG", "Current values logged to console.", new Color(0.5f, 0.9f, 0.5f, 1f));
+                    }
+                }
+                if (UnityEngine.Input.GetKeyDown(KeyCode.E))
+                {
+                    // E = Switch Live Events (cycles through the local schedule, including "none")
+                    if (_liveEventService != null)
+                    {
+                        var allEvents = _liveEventService.GetAllScheduledEvents();
+                        if (allEvents.Count == 0)
+                        {
+                            _logger?.Log(LogSeverity.Info, "[ADMIN] No live events defined in Resources/Events/live_events.json.", "ADMIN");
+                            ToastNotificationQueue.Instance.ShowToast("LIVE EVENTS", "No events scheduled.", Color.gray);
+                        }
+                        else
+                        {
+                            var active = _liveEventService.GetActiveEvent();
+                            int currentIdx = active != null ? allEvents.ToList().FindIndex(e => e.EventId == active.EventId) : -1;
+                            int nextIdx = (currentIdx + 1) % (allEvents.Count + 1);
+                            if (nextIdx == allEvents.Count)
+                            {
+                                _liveEventService.ForceActivateForTesting(null);
+                                _logger?.Log(LogSeverity.Info, "[ADMIN] Live event override cleared.", "ADMIN");
+                                ToastNotificationQueue.Instance.ShowToast("LIVE EVENTS", "Override cleared.", Color.gray);
+                            }
+                            else
+                            {
+                                var next = allEvents[nextIdx];
+                                _liveEventService.ForceActivateForTesting(next.EventId);
+                                _logger?.Log(LogSeverity.Info, $"[ADMIN] Forced live event active: {next.EventId}", "ADMIN");
+                                ToastNotificationQueue.Instance.ShowToast("LIVE EVENTS", $"Forced: {next.DisplayName}", new Color(0.9f, 0.6f, 0.9f, 1f));
+                            }
+                        }
+                    }
+                }
+                if (UnityEngine.Input.GetKeyDown(KeyCode.M))
+                {
+                    // M = Toggle the Sprint 14 performance monitor overlay (FPS/memory/frame time)
+                    Tetriblox.Presentation.Diagnostics.PerformanceMonitor.ForceVisible = !Tetriblox.Presentation.Diagnostics.PerformanceMonitor.ForceVisible;
+                    bool nowVisible = Tetriblox.Presentation.Diagnostics.PerformanceMonitor.ForceVisible;
+                    _logger?.Log(LogSeverity.Info, $"[ADMIN] Performance monitor force-visible: {nowVisible}", "ADMIN");
+                    ToastNotificationQueue.Instance.ShowToast("PERFORMANCE MONITOR", nowVisible ? "Overlay forced on." : "Overlay force-off (still shown in Editor/dev builds).", new Color(0.5f, 0.9f, 0.9f, 1f));
+                }
+                if (UnityEngine.Input.GetKeyDown(KeyCode.R))
+                {
+                    // R = cycle Quality Preset (QA testing only - never auto-applied to real players,
+                    // see QualityManager's own doc comment for why)
+                    QualityPreset next = (QualityPreset)(((int)QualityManager.CurrentPreset + 1) % 4);
+                    QualityManager.Apply(next);
+                    _logger?.Log(LogSeverity.Info, $"[ADMIN] Quality preset set to {next} (device tier: {DeviceProfile.CurrentTier}).", "ADMIN");
+                    ToastNotificationQueue.Instance.ShowToast("QUALITY PRESET", $"{next} (device: {DeviceProfile.CurrentTier})", new Color(0.6f, 0.8f, 1f, 1f));
                 }
             }
         }
@@ -1393,20 +1654,17 @@ namespace Tetriblox.Presentation.Game
                 GameObject queueObj = GameObject.Find("QueuePresenter");
 
                 float ppu = 1920f / (2f * cam.orthographicSize);
-                Debug.Log($"[3D_ALIGN] Start alignment: isPortrait={isPortrait}, ppu={ppu}, grid={gridObj != null}, hold={holdObj != null}, queue={queueObj != null}");
 
                 if (isPortrait)
                 {
                     if (gridObj != null)
                     {
                         gridObj.transform.position = new Vector3(-120f / ppu, -100f / ppu, 0f);
-                        Debug.Log($"[3D_ALIGN] GridPresenter moved to: {gridObj.transform.position}");
                     }
 
                     if (holdObj != null)
                     {
                         holdObj.transform.position = new Vector3(360f / ppu, -180f / ppu, 0f);
-                        Debug.Log($"[3D_ALIGN] HoldPresenter moved to: {holdObj.transform.position}");
                         HoldPresenter hp = holdObj.GetComponent<HoldPresenter>();
                         if (hp != null)
                         {
@@ -1418,7 +1676,6 @@ namespace Tetriblox.Presentation.Game
                     if (queueObj != null)
                     {
                         queueObj.transform.position = new Vector3(360f / ppu, 420f / ppu, 0f);
-                        Debug.Log($"[3D_ALIGN] QueuePresenter moved to: {queueObj.transform.position}");
                         QueuePresenter qp = queueObj.GetComponent<QueuePresenter>();
                         if (qp != null)
                         {
@@ -1460,8 +1717,33 @@ namespace Tetriblox.Presentation.Game
                 }
             }
 
+            // Sprint 12 Phase 2 accessibility: scale up the HUD text players read most during
+            // play (score/lines/level) rather than attempting a risky project-wide font-size
+            // retrofit across every menu screen.
+            ApplyLargeTextModeToHud();
+
             // Create Popups / Overlays
             CreateOverlayScreens(isPortrait, arialFont);
+
+            // Sprint 14: respect notches/Dynamic Island/gesture-nav insets on the gameplay HUD.
+            // Only touches this UI canvas - the board itself is rendered world-space (GridPresenter
+            // SpriteRenderers), never a Canvas child, so this cannot shrink/affect the board.
+            if (_canvasObj != null)
+            {
+                SafeAreaController.WrapExistingChildren(_canvasObj.transform);
+            }
+        }
+
+        private void ApplyLargeTextModeToHud()
+        {
+            var bootstrapper = FindFirstObjectByType<Bootstrapper>();
+            bool largeText = bootstrapper?.Container.Resolve<Services.Save.ISaveService>()?.CurrentSaveData.Settings.LargeTextMode ?? false;
+            if (!largeText) return;
+
+            const float scale = 1.25f;
+            if (_scoreText != null) _scoreText.fontSize = Mathf.RoundToInt(_scoreText.fontSize * scale);
+            if (_linesText != null) _linesText.fontSize = Mathf.RoundToInt(_linesText.fontSize * scale);
+            if (_levelText != null) _levelText.fontSize = Mathf.RoundToInt(_levelText.fontSize * scale);
         }
 
         private Text CreateBoosterButton(Transform parent, string name, string label, Color color, Vector2 pos, UnityEngine.Events.UnityAction action, float width = 200, float height = 60)
@@ -1605,6 +1887,16 @@ namespace Tetriblox.Presentation.Game
 
         private void CreateOverlayScreens(bool isPortrait, Font font)
         {
+            // 0. Boss health bar - fully self-wiring (resolves IEventBus via Bootstrapper and
+            // subscribes to BossHpChangedEvent/BossDefeatedEvent itself in its own Start()), stays
+            // hidden until a boss level actually fires those events. CreateOverlayScreens can run
+            // more than once per GameController instance (RestartLevel -> LoadSelectedLevel does
+            // not reload the scene), so guard against adding a duplicate subscriber.
+            if (GetComponent<BossHealthBarPresenter>() == null)
+            {
+                gameObject.AddComponent<BossHealthBarPresenter>();
+            }
+
             // 1. Pause Overlay
             _pauseOverlayObj = new GameObject("PauseOverlay", typeof(RectTransform), typeof(Image), typeof(Canvas), typeof(GraphicRaycaster));
             _pauseOverlayObj.transform.SetParent(_canvasObj!.transform, false);
@@ -1621,7 +1913,7 @@ namespace Tetriblox.Presentation.Game
             pBox.transform.SetParent(_pauseOverlayObj.transform, false);
             UIDesignSystem.StylePrimaryCard(pBox.GetComponent<Image>());
             RectTransform pbRt = pBox.GetComponent<RectTransform>();
-            pbRt.sizeDelta = new Vector2(620, 640);
+            pbRt.sizeDelta = new Vector2(620, 740);
 
             GameObject pTitle = new GameObject("Title", typeof(RectTransform), typeof(Text));
             pTitle.transform.SetParent(pBox.transform, false);
@@ -1662,6 +1954,12 @@ namespace Tetriblox.Presentation.Game
             CreateOverlayButton(pBox.transform, "ResumeBtn", "Resume", new Vector2(0, -50), () => TogglePause());
             CreateOverlayButton(pBox.transform, "RestartBtn", "Restart Level", new Vector2(0, -140), () => RestartLevel());
             CreateOverlayButton(pBox.transform, "QuitBtn", "Quit to Map", new Vector2(0, -230), () => ReturnToWorldMap());
+            // Sprint 15: quick access to Settings without leaving the level.
+            CreateOverlayButton(pBox.transform, "SettingsBtn", "Settings", new Vector2(0, -320), () =>
+            {
+                Font titleFont = GetBestFont("Fonts/Outfit-Bold", "LegacyRuntime.ttf");
+                SettingsPresenter.Create(_canvasObj!.transform, _boosterShopManager, _missionManager, titleFont, font);
+            });
 
             _pauseOverlayObj.SetActive(false);
 
@@ -1695,16 +1993,36 @@ namespace Tetriblox.Presentation.Game
             vtRt.anchoredPosition = new Vector2(0, 220);
             vtRt.sizeDelta = new Vector2(500, 60);
 
+            // Sprint 15: 3 individually-animated star icons (staggered PopIn on reveal) instead
+            // of a plain "★★☆" string baked into the summary text below.
+            GameObject starsRowObj = new GameObject("StarsRow", typeof(RectTransform));
+            starsRowObj.transform.SetParent(vBox.transform, false);
+            RectTransform starsRowRt = starsRowObj.GetComponent<RectTransform>();
+            starsRowRt.anchoredPosition = new Vector2(0, 170);
+            starsRowRt.sizeDelta = new Vector2(500, 60);
+            for (int i = 0; i < 3; i++)
+            {
+                GameObject starObj = new GameObject($"Star{i}", typeof(RectTransform), typeof(Text));
+                starObj.transform.SetParent(starsRowObj.transform, false);
+                Text starIconTxt = starObj.GetComponent<Text>();
+                starIconTxt.font = font;
+                starIconTxt.fontSize = 44;
+                starIconTxt.alignment = TextAnchor.MiddleCenter;
+                RectTransform starIconRt = starObj.GetComponent<RectTransform>();
+                starIconRt.anchoredPosition = new Vector2((i - 1) * 90f, 0);
+                starIconRt.sizeDelta = new Vector2(80, 70);
+            }
+
             GameObject starsLabel = new GameObject("Stars", typeof(RectTransform), typeof(Text));
             starsLabel.transform.SetParent(vBox.transform, false);
             Text starsTxt = starsLabel.GetComponent<Text>();
             starsTxt.font = font;
-            starsTxt.fontSize = 36;
-            starsTxt.color = UIDesignSystem.TextAccentGoldColor;
+            starsTxt.fontSize = 24;
+            starsTxt.color = Color.white;
             starsTxt.alignment = TextAnchor.MiddleCenter;
             RectTransform starsRt = starsLabel.GetComponent<RectTransform>();
-            starsRt.anchoredPosition = new Vector2(0, 140);
-            starsRt.sizeDelta = new Vector2(500, 60);
+            starsRt.anchoredPosition = new Vector2(0, 50);
+            starsRt.sizeDelta = new Vector2(560, 160);
 
             CreateOverlayButton(vBox.transform, "MapBtn", "Return to Map", new Vector2(0, 0), () => ReturnToWorldMap());
             CreateOverlayButton(vBox.transform, "RestartBtn", "Restart Level", new Vector2(0, -110), () => RestartLevel());
@@ -1738,7 +2056,7 @@ namespace Tetriblox.Presentation.Game
             fTxt.color = new Color(1.0f, 0.35f, 0.4f, 1f);
             fTxt.alignment = TextAnchor.MiddleCenter;
             RectTransform ftRt = fTitle.GetComponent<RectTransform>();
-            ftRt.anchoredPosition = new Vector2(0, 220);
+            ftRt.anchoredPosition = new Vector2(0, 230);
             ftRt.sizeDelta = new Vector2(500, 60);
 
             GameObject fReason = new GameObject("ReasonText", typeof(RectTransform), typeof(Text));
@@ -1750,41 +2068,65 @@ namespace Tetriblox.Presentation.Game
             fReasonTxt.color = new Color(0.78f, 0.8f, 0.88f, 0.85f);
             fReasonTxt.alignment = TextAnchor.MiddleCenter;
             RectTransform frRt = fReason.GetComponent<RectTransform>();
-            frRt.anchoredPosition = new Vector2(0, 140);
-            frRt.sizeDelta = new Vector2(500, 60);
+            frRt.anchoredPosition = new Vector2(0, 160);
+            frRt.sizeDelta = new Vector2(500, 50);
 
-            CreateOverlayButton(fBox.transform, "RetryBtn", "Try Again", new Vector2(0, 40), () => RestartLevel());
-            CreateOverlayButton(fBox.transform, "MapBtn", "Return to Map", new Vector2(0, -80), () => ReturnToWorldMap());
+            // Sprint 15: a deterministic retry tip (same level -> same tip, no re-roll on each retry).
+            GameObject fTipCard = new GameObject("TipCard", typeof(RectTransform), typeof(Image));
+            fTipCard.transform.SetParent(fBox.transform, false);
+            UIDesignSystem.StyleSecondaryCard(fTipCard.GetComponent<Image>(), false);
+            fTipCard.GetComponent<Image>().color = new Color(0.14f, 0.16f, 0.24f, 0.9f);
+            RectTransform fTipCardRt = fTipCard.GetComponent<RectTransform>();
+            fTipCardRt.anchoredPosition = new Vector2(0, 85);
+            fTipCardRt.sizeDelta = new Vector2(600, 100);
+
+            GameObject fTip = new GameObject("TipText", typeof(RectTransform), typeof(Text));
+            fTip.transform.SetParent(fTipCard.transform, false);
+            Text fTipTxt = fTip.GetComponent<Text>();
+            fTipTxt.font = font;
+            fTipTxt.fontSize = 22;
+            fTipTxt.color = new Color(0.9f, 0.85f, 0.6f, 1f);
+            fTipTxt.alignment = TextAnchor.MiddleCenter;
+            RectTransform fTipRt = fTip.GetComponent<RectTransform>();
+            fTipRt.anchorMin = Vector2.zero;
+            fTipRt.anchorMax = Vector2.one;
+            fTipRt.sizeDelta = new Vector2(-40, -20);
+
+            CreateOverlayButton(fBox.transform, "RetryBtn", "Try Again", new Vector2(0, -30), () => RestartLevel());
+            CreateOverlayButton(fBox.transform, "MapBtn", "Return to Map", new Vector2(0, -150), () => ReturnToWorldMap());
 
             _failureOverlayObj.SetActive(false);
 
-            // 4. Admin Panel
-            _adminPanelObj = new GameObject("AdminOverlay", typeof(RectTransform), typeof(Image), typeof(Canvas), typeof(GraphicRaycaster));
-            _adminPanelObj.transform.SetParent(_canvasObj.transform, false);
-            Canvas adminCanvas = _adminPanelObj.GetComponent<Canvas>();
-            adminCanvas.overrideSorting = true;
-            adminCanvas.sortingOrder = 20;
-            UIDesignSystem.StyleSecondaryCard(_adminPanelObj.GetComponent<Image>());
-            RectTransform adRt = _adminPanelObj.GetComponent<RectTransform>();
-            adRt.anchorMin = new Vector2(1, 1);
-            adRt.anchorMax = new Vector2(1, 1);
-            adRt.pivot = new Vector2(1, 1);
-            adRt.anchoredPosition = new Vector2(-40, -180);
-            adRt.sizeDelta = new Vector2(400, 300);
+            // 4. Admin Panel - dev/QA only, never constructed in release builds.
+            if (Debug.isDebugBuild)
+            {
+                _adminPanelObj = new GameObject("AdminOverlay", typeof(RectTransform), typeof(Image), typeof(Canvas), typeof(GraphicRaycaster));
+                _adminPanelObj.transform.SetParent(_canvasObj.transform, false);
+                Canvas adminCanvas = _adminPanelObj.GetComponent<Canvas>();
+                adminCanvas.overrideSorting = true;
+                adminCanvas.sortingOrder = 20;
+                UIDesignSystem.StyleSecondaryCard(_adminPanelObj.GetComponent<Image>());
+                RectTransform adRt = _adminPanelObj.GetComponent<RectTransform>();
+                adRt.anchorMin = new Vector2(1, 1);
+                adRt.anchorMax = new Vector2(1, 1);
+                adRt.pivot = new Vector2(1, 1);
+                adRt.anchoredPosition = new Vector2(-40, -180);
+                adRt.sizeDelta = new Vector2(400, 360);
 
-            GameObject adTitle = new GameObject("Title", typeof(RectTransform), typeof(Text));
-            adTitle.transform.SetParent(_adminPanelObj.transform, false);
-            Text adTxt = adTitle.GetComponent<Text>();
-            adTxt.text = "ADMIN CHEATS (F1)\nPress 'U' to Unlock levels\nPress 'K' to Refill keys\nPress 'W' to Force win\nPress 'T' to Advance timer";
-            adTxt.font = font;
-            adTxt.fontSize = UIDesignSystem.FontSizeSmall;
-            adTxt.color = UIDesignSystem.TextAccentGoldColor;
-            adTxt.alignment = TextAnchor.UpperLeft;
-            RectTransform adtRt = adTitle.GetComponent<RectTransform>();
-            adtRt.anchoredPosition = new Vector2(20, -20);
-            adtRt.sizeDelta = new Vector2(360, 260);
+                GameObject adTitle = new GameObject("Title", typeof(RectTransform), typeof(Text));
+                adTitle.transform.SetParent(_adminPanelObj.transform, false);
+                Text adTxt = adTitle.GetComponent<Text>();
+                adTxt.text = "ADMIN CHEATS (F1)\nPress 'U' to Unlock levels\nPress 'K' to Refill keys\nPress 'W' to Force win\nPress 'T' to Advance timer\n-- Sprint 13 Online --\n'A' Fake Purchase  'F' Force Ad\n'O' Sim Offline  'Y' Clear Cloud\n'Z' Reset Economy  'Q' Debug Config\n'E' Switch Live Event";
+                adTxt.font = font;
+                adTxt.fontSize = UIDesignSystem.FontSizeSmall;
+                adTxt.color = UIDesignSystem.TextAccentGoldColor;
+                adTxt.alignment = TextAnchor.UpperLeft;
+                RectTransform adtRt = adTitle.GetComponent<RectTransform>();
+                adtRt.anchoredPosition = new Vector2(20, -20);
+                adtRt.sizeDelta = new Vector2(360, 320);
 
-            _adminPanelObj.SetActive(false);
+                _adminPanelObj.SetActive(false);
+            }
         }
 
         private void CreateOverlayButton(Transform parent, string name, string label, Vector2 pos, UnityEngine.Events.UnityAction action)
@@ -1824,20 +2166,37 @@ namespace Tetriblox.Presentation.Game
 
             if (isPortrait)
             {
-                if (_scoreText != null) _scoreText.text = _score.ToString();
-                if (_linesText != null) _linesText.text = _lines.ToString();
+                if (_scoreText != null)
+                {
+                    string scoreStr = _score.ToString();
+                    if (scoreStr != _lastUiScoreText) { _scoreText.text = scoreStr; _lastUiScoreText = scoreStr; }
+                }
+                if (_linesText != null)
+                {
+                    string linesStr = _lines.ToString();
+                    if (linesStr != _lastUiLinesText) { _linesText.text = linesStr; _lastUiLinesText = linesStr; }
+                }
                 string parsedStage = GetLevelDisplayString(WorldMapPresenter.SelectedLevelId);
-                if (_levelText != null) _levelText.text = $"✓ Stage {parsedStage}";
-                if (_boosterStatsText != null) _boosterStatsText.text = parsedStage;
+                if (_levelText != null)
+                {
+                    string levelStr = $"✓ Stage {parsedStage}";
+                    if (levelStr != _lastUiLevelText) { _levelText.text = levelStr; _lastUiLevelText = levelStr; }
+                }
+                if (_boosterStatsText != null && parsedStage != _lastUiBoosterStatsText)
+                {
+                    _boosterStatsText.text = parsedStage;
+                    _lastUiBoosterStatsText = parsedStage;
+                }
                 if (_timeText != null)
                 {
+                    string timeStr;
                     if (_isTimerFrozen)
                     {
                         if (_timeLabelText != null && _timeLabelText.text != "FROZEN")
                         {
                             _timeLabelText.text = "FROZEN";
                         }
-                        _timeText.text = $"❄️ {Mathf.CeilToInt(_freezeRemainingTime)}s";
+                        timeStr = $"❄️ {Mathf.CeilToInt(_freezeRemainingTime)}s";
                         _timeText.color = new Color(0.6f, 0.9f, 1.0f);
                     }
                     else if (_currentLevel != null && _currentLevel.PlacementLimit > 0)
@@ -1849,7 +2208,7 @@ namespace Tetriblox.Presentation.Game
                         _timeText.color = Color.white;
                         int movesLeft = _currentLevel.PlacementLimit - _placementsCount;
                         if (movesLeft < 0) movesLeft = 0;
-                        _timeText.text = movesLeft.ToString();
+                        timeStr = movesLeft.ToString();
                     }
                     else
                     {
@@ -1860,8 +2219,10 @@ namespace Tetriblox.Presentation.Game
                         _timeText.color = Color.white;
                         int mins = (int)_elapsedTimeSeconds / 60;
                         int secs = (int)_elapsedTimeSeconds % 60;
-                        _timeText.text = $"{mins:D2}:{secs:D2}";
+                        timeStr = $"{mins:D2}:{secs:D2}";
                     }
+
+                    if (timeStr != _lastUiTimeText) { _timeText.text = timeStr; _lastUiTimeText = timeStr; }
                 }
             }
             else
@@ -1869,7 +2230,8 @@ namespace Tetriblox.Presentation.Game
                 if (_scoreText != null)
                 {
                     string timeStr = _isTimerFrozen ? $"Frozen: {Mathf.CeilToInt(_freezeRemainingTime)}s" : $"{(int)_elapsedTimeSeconds}s";
-                    _scoreText.text = $"Puzzle Stage {WorldMapPresenter.SelectedLevelId.Substring(5)}\nScore: {_score}    Lines: {_lines}    Level: {_level}\nPlacements: {_placementsCount}    Time: {timeStr}";
+                    string combined = $"Puzzle Stage {WorldMapPresenter.SelectedLevelId.Substring(5)}\nScore: {_score}    Lines: {_lines}    Level: {_level}\nPlacements: {_placementsCount}    Time: {timeStr}";
+                    if (combined != _lastUiScoreText) { _scoreText.text = combined; _lastUiScoreText = combined; }
                 }
             }
 
@@ -1877,45 +2239,64 @@ namespace Tetriblox.Presentation.Game
 
             if (_hintOverlayText != null)
             {
-                if (_hasHint)
-                {
-                    _hintOverlayText.text = $"Hint: Col {_hintBestX + 4}, Rot {_hintBestRot}";
-                }
-                else
-                {
-                    _hintOverlayText.text = "";
-                }
+                string hintStr = _hasHint ? $"Hint: Col {_hintBestX + 4}, Rot {_hintBestRot}" : "";
+                if (hintStr != _lastUiHintText) { _hintOverlayText.text = hintStr; _lastUiHintText = hintStr; }
             }
 
             if (_puzzle != null)
             {
-                string text = "";
-                foreach (var obj in _puzzle.Objectives.ActiveObjectives)
+                // Cheap signature check first - only rebuild+reassign the concatenated status
+                // string when an objective's progress/completion actually changed since last frame.
+                var activeObjectives = _puzzle.Objectives.ActiveObjectives;
+                bool objectivesChanged = activeObjectives.Count != _lastObjectiveSnapshot.Count;
+                if (!objectivesChanged)
                 {
-                    string goalName = obj.ObjectiveType switch
+                    for (int i = 0; i < activeObjectives.Count; i++)
                     {
-                        "ClearLines" => "Clear Lines",
-                        "DestroyObstacle" => obj.TargetItem switch
+                        var obj = activeObjectives[i];
+                        var snap = _lastObjectiveSnapshot[i];
+                        if (snap.type != obj.ObjectiveType || snap.current != obj.CurrentValue || snap.completed != obj.IsCompleted)
                         {
-                            "IceBlock" => "Melt Ice",
-                            "StoneBlock" => "Crush Stone",
-                            "WoodBlock" => "Break Wood",
-                            "LockedBlock" => "Unlock Blocks",
-                            "KeyBlock" => "Clear Key",
-                            _ => $"Destroy {obj.TargetItem}"
-                        },
-                        "CollectStars" => "Collect Stars",
-                        "CollectColor" => $"Collect {obj.TargetItem}",
-                        "ReachScore" => "Reach Score",
-                        "ClearBoard" => "Clear Board",
-                        _ => obj.ObjectiveType
-                    };
-
-                    string checkmark = obj.IsCompleted ? "✓ " : "• ";
-                    text += $"{checkmark}{goalName} ({obj.CurrentValue}/{obj.TargetValue})   ";
+                            objectivesChanged = true;
+                            break;
+                        }
+                    }
                 }
-                if (_goalsStatusText != null) _goalsStatusText.text = text.Trim();
-                if (_pauseGoalsText != null) _pauseGoalsText.text = text.Trim();
+
+                if (objectivesChanged)
+                {
+                    string text = "";
+                    _lastObjectiveSnapshot.Clear();
+                    foreach (var obj in activeObjectives)
+                    {
+                        string goalName = obj.ObjectiveType switch
+                        {
+                            "ClearLines" => "Clear Lines",
+                            "DestroyObstacle" => obj.TargetItem switch
+                            {
+                                "IceBlock" => "Melt Ice",
+                                "StoneBlock" => "Crush Stone",
+                                "WoodBlock" => "Break Wood",
+                                "LockedBlock" => "Unlock Blocks",
+                                "KeyBlock" => "Clear Key",
+                                _ => $"Destroy {obj.TargetItem}"
+                            },
+                            "CollectStars" => "Collect Stars",
+                            "CollectColor" => $"Collect {obj.TargetItem}",
+                            "ReachScore" => "Reach Score",
+                            "ClearBoard" => "Clear Board",
+                            _ => obj.ObjectiveType
+                        };
+
+                        string checkmark = obj.IsCompleted ? "✓ " : "• ";
+                        text += $"{checkmark}{goalName} ({obj.CurrentValue}/{obj.TargetValue})   ";
+                        _lastObjectiveSnapshot.Add((obj.ObjectiveType, obj.CurrentValue, obj.IsCompleted));
+                    }
+
+                    _lastUiObjectivesText = text.Trim();
+                    if (_goalsStatusText != null) _goalsStatusText.text = _lastUiObjectivesText;
+                    if (_pauseGoalsText != null) _pauseGoalsText.text = _lastUiObjectivesText;
+                }
             }
 
             // 2. Active Screen toggles
@@ -1925,7 +2306,7 @@ namespace Tetriblox.Presentation.Game
                 if (!_pauseOverlayObj.activeSelf && _isPaused)
                 {
                     _pauseOverlayObj.SetActive(true);
-                    RectTransform boxRt = _pauseOverlayObj.transform.Find("Box") as RectTransform;
+                    RectTransform? boxRt = _pauseOverlayObj.transform.Find("Box") as RectTransform;
                     if (boxRt != null) UIAnimation.PopIn(boxRt, 0.28f);
                 }
                 else if (_pauseOverlayObj.activeSelf && !_isPaused)
@@ -1941,18 +2322,24 @@ namespace Tetriblox.Presentation.Game
                 if (!_victoryOverlayObj.activeSelf && _isVictory)
                 {
                     _victoryOverlayObj.SetActive(true);
-                    RectTransform boxRt = _victoryOverlayObj.transform.Find("Box") as RectTransform;
-                    if (boxRt != null) UIAnimation.PopIn(boxRt, 0.35f);
+                    RectTransform? boxRt = _victoryOverlayObj.transform.Find("Box") as RectTransform;
+                    if (boxRt != null)
+                    {
+                        UIAnimation.PopIn(boxRt, 0.35f);
+                        Color burstColor = _victoryStars == 3 ? new Color(1f, 0.85f, 0.2f) : new Color(0.4f, 0.9f, 1f);
+                        UIParticleBurst.Spawn(boxRt, burstColor, count: 20, speed: 140f, size: 18f);
+                    }
 
-                    Text starsText = _victoryOverlayObj.transform.Find("Box/Stars")?.GetComponent<Text>();
+                    // Sprint 15: staggered per-star reveal instead of all 3 appearing at once.
+                    Transform? starsRowT = _victoryOverlayObj.transform.Find("Box/StarsRow");
+                    if (starsRowT != null)
+                    {
+                        StartCoroutine(RevealVictoryStars(starsRowT));
+                    }
+
+                    Text? starsText = _victoryOverlayObj.transform.Find("Box/Stars")?.GetComponent<Text>();
                     if (starsText != null)
                     {
-                        string starsStr = "";
-                        for (int i = 0; i < 3; i++)
-                        {
-                            starsStr += (i < _victoryStars) ? "★ " : "☆ ";
-                        }
-
                         string outcomeText = _victoryStars == 3 ? "PERFECT!" : "LEVEL COMPLETE!";
 
                         string objectivesSummary = "";
@@ -1982,7 +2369,7 @@ namespace Tetriblox.Presentation.Game
                             }
                         }
 
-                        starsText.text = $"{starsStr}\n\n<color=#00e6ff>{outcomeText}</color>\n\nObjectives:\n{objectivesSummary.TrimEnd()}\n\nMoves Used: {_placementsCount}\nTime: {(int)_elapsedTimeSeconds}s";
+                        starsText.text = $"<color=#00e6ff>{outcomeText}</color>\n\nObjectives:\n{objectivesSummary.TrimEnd()}\n\nMoves Used: {_placementsCount}\nTime: {(int)_elapsedTimeSeconds}s";
                     }
                 }
                 else if (_victoryOverlayObj.activeSelf && !_isVictory)
@@ -1996,13 +2383,23 @@ namespace Tetriblox.Presentation.Game
                 if (!_failureOverlayObj.activeSelf && _isGameOver)
                 {
                     _failureOverlayObj.SetActive(true);
-                    RectTransform boxRt = _failureOverlayObj.transform.Find("Box") as RectTransform;
-                    if (boxRt != null) UIAnimation.PopIn(boxRt, 0.35f);
+                    RectTransform? boxRt = _failureOverlayObj.transform.Find("Box") as RectTransform;
+                    if (boxRt != null)
+                    {
+                        UIAnimation.PopIn(boxRt, 0.35f);
+                        StartCoroutine(UIAnimation.ShakeRect(boxRt, 0.35f, 10f));
+                    }
 
-                    Text reasonTxt = _failureOverlayObj.transform.Find("Box/ReasonText")?.GetComponent<Text>();
+                    Text? reasonTxt = _failureOverlayObj.transform.Find("Box/ReasonText")?.GetComponent<Text>();
                     if (reasonTxt != null)
                     {
                         reasonTxt.text = string.IsNullOrEmpty(_gameOverReason) ? "Grid Overflow" : _gameOverReason;
+                    }
+
+                    Text? tipTxt = _failureOverlayObj.transform.Find("Box/TipCard/TipText")?.GetComponent<Text>();
+                    if (tipTxt != null)
+                    {
+                        tipTxt.text = GetRetryTipForLevel(WorldMapPresenter.SelectedLevelId);
                     }
                 }
                 else if (_failureOverlayObj.activeSelf && !_isGameOver)
@@ -2033,7 +2430,9 @@ namespace Tetriblox.Presentation.Game
             {
                 _stateMachine.TransitionTo<WorldMapState>();
             }
-            SceneManager.LoadScene("WorldMap");
+            // Sprint 15: consistent fade instead of a raw scene cut - this is the most frequently
+            // used player-facing transition in the app (every Victory/Failure/Pause "Return to Map").
+            SceneTransition.LoadScene("WorldMap");
         }
 
         private void OnDestroy()
@@ -2366,6 +2765,9 @@ namespace Tetriblox.Presentation.Game
                 AudioManager.Instance?.PlayBooster();
                 // --- Sprint 8: Track booster usage for missions ---
                 _missionManager?.UpdateMissionProgress("UseBooster", 1);
+                // --- Sprint 11: Track booster usage for the weekly challenge ---
+                _weeklyChallengeManager?.UpdateProgress("UseBoosters", 1);
+                _analyticsService?.LogEvent("booster_used", new Dictionary<string, object> { { "booster_id", id } });
             }
         }
 
@@ -2377,7 +2779,7 @@ namespace Tetriblox.Presentation.Game
             {
                 if (_controllerHistory.Count > 0)
                 {
-                    bool engineUndone = _engine.Undo();
+                    bool engineUndone = _engine!.Undo();
                     if (engineUndone)
                     {
                         var state = _controllerHistory.Pop();
@@ -2406,7 +2808,7 @@ namespace Tetriblox.Presentation.Game
             }
             else if (id == "Shuffle")
             {
-                if (_engine.PieceProvider is BagRandomPieceProvider bag)
+                if (_engine!.PieceProvider is BagRandomPieceProvider bag)
                 {
                     bag.ShuffleQueue();
                     _inventoryService?.ConsumeBooster("Shuffle");
@@ -2428,7 +2830,7 @@ namespace Tetriblox.Presentation.Game
             }
             else if (id == "Hint")
             {
-                bool gotHint = _engine.GetHint(out int bestX, out RotationState bestRot);
+                bool gotHint = _engine!.GetHint(out int bestX, out RotationState bestRot);
                 if (gotHint && _engine.ActivePiece != null)
                 {
                     var gridPresenter = FindFirstObjectByType<GridPresenter>();

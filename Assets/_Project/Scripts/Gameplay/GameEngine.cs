@@ -30,6 +30,7 @@ namespace Tetriblox.Gameplay
         private bool _isLockDelayActive = false;
         private bool _isGameOver = false;
         private long _tickCounter = 0;
+        private int _comboCount = 0;
         private readonly Stack<HistoryState> _history = new();
 
         /// <summary>
@@ -405,9 +406,14 @@ namespace Tetriblox.Gameplay
             List<int> fullRows = Board.GetFullRows();
             if (fullRows.Count > 0)
             {
+                _comboCount++;
                 _eventBus.Publish(new PreLineClearedEvent(fullRows));
                 Board.ClearLines(fullRows);
-                _eventBus.Publish(new LineClearedEvent(fullRows));
+                _eventBus.Publish(new LineClearedEvent(fullRows, _comboCount));
+            }
+            else
+            {
+                _comboCount = 0;
             }
 
             // 3. Reset hold swap lock

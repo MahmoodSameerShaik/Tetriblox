@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Tetriblox.Infrastructure.Logging;
 
 namespace Tetriblox.Infrastructure.Events
 {
@@ -11,6 +12,12 @@ namespace Tetriblox.Infrastructure.Events
     {
         private readonly Dictionary<Type, List<object>> _subscribers = new();
         private readonly object _lockObj = new();
+        private readonly ITetribloxLogger? _logger;
+
+        public EventBus(ITetribloxLogger? logger = null)
+        {
+            _logger = logger;
+        }
 
         /// <inheritdoc />
         public void Publish<T>(T eventData) where T : class, IEvent
@@ -40,8 +47,15 @@ namespace Tetriblox.Infrastructure.Events
                         }
                         catch (Exception ex)
                         {
-                            // Catch and print exceptions raised by subscribers so they don't break the dispatch chain
-                            UnityEngine.Debug.LogError($"[EVENT_BUS] Exception thrown in handler for {typeof(T).Name}: {ex}");
+                            // Catch and log exceptions raised by subscribers so they don't break the dispatch chain
+                            if (_logger != null)
+                            {
+                                _logger.Log(LogSeverity.Error, $"Exception thrown in handler for {typeof(T).Name}: {ex}", "EVENT_BUS");
+                            }
+                            else
+                            {
+                                UnityEngine.Debug.LogError($"[EVENT_BUS] Exception thrown in handler for {typeof(T).Name}: {ex}");
+                            }
                         }
                     }
                 }

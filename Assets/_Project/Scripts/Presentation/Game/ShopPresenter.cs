@@ -13,6 +13,22 @@ namespace Tetriblox.Presentation.Game
     {
         public static void Create(Transform parent, BoosterShopManager manager, ISaveService saveService, Font titleFont, Font bodyFont)
         {
+            // Reuse an already-built instance under this same parent instead of destroying and
+            // rebuilding the whole card hierarchy every open - the scene's own Transform hierarchy
+            // is the cache (naturally resets to nothing when the parent scene reloads).
+            Transform? existing = parent.Find("ShopOverlay");
+            if (existing != null)
+            {
+                ShopPresenter? existingPresenter = existing.GetComponent<ShopPresenter>();
+                if (existingPresenter != null)
+                {
+                    existing.gameObject.SetActive(true);
+                    existingPresenter.UpdateCurrencyDisplays();
+                    UIAnimation.PopIn(existing.GetComponent<RectTransform>(), 0.22f);
+                    return;
+                }
+            }
+
             GameObject container = new GameObject("ShopOverlay", typeof(RectTransform), typeof(Image));
             container.transform.SetParent(parent, false);
 
@@ -26,12 +42,14 @@ namespace Tetriblox.Presentation.Game
 
             ShopPresenter presenter = container.AddComponent<ShopPresenter>();
             presenter.Init(manager, saveService, titleFont, bodyFont);
+
+            UIAnimation.PopIn(rt, 0.22f);
         }
 
         private BoosterShopManager? _manager;
         private ISaveService? _saveService;
-        private Font? _titleFont;
-        private Font? _bodyFont;
+        private Font _titleFont = null!;
+        private Font _bodyFont = null!;
 
         private Text? _coinsText;
         private Text? _gemsText;
@@ -80,7 +98,7 @@ namespace Tetriblox.Presentation.Game
 
             closeBtnObj.GetComponent<Button>();
             TouchButtonJuice closeJuice = closeBtnObj.AddComponent<TouchButtonJuice>();
-            closeJuice.OnPressed = () => { Destroy(gameObject); };
+            closeJuice.OnPressed = () => { UIAnimation.RunNextFrame(this, () => gameObject.SetActive(false)); };
 
             // Shop title
             GameObject shopTitle = new GameObject("ShopTitle", typeof(RectTransform), typeof(Text));
@@ -237,7 +255,7 @@ namespace Tetriblox.Presentation.Game
 
             foreach (var price in _manager.GetBoosterPrices())
             {
-                CreateShopCard(grid.transform, price.BoosterId, $"{price.BoosterId} Booster", $"🪙 {price.CoinCost}", () =>
+                CreateShopCard(grid.transform, price.BoosterId, $"{price.BoosterId} Booster", $"🪙 {_manager.GetDisplayCoinCost(price.BoosterId)}", () =>
                 {
                     if (_manager.BuyBooster(price.BoosterId))
                     {

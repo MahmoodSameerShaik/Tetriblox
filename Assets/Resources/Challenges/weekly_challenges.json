@@ -1,0 +1,64 @@
+{
+  "Challenges": [
+    {
+      "Id": "weekly_complete_40_levels",
+      "Description": "Complete 40 levels",
+      "ChallengeType": "CompleteLevels",
+      "TargetValue": 40,
+      "TargetItem": "",
+      "RewardType": "Chest",
+      "RewardAmount": 1,
+      "RewardItemId": "Gold"
+    },
+    {
+      "Id": "weekly_earn_90_stars",
+      "Description": "Earn 90 stars",
+      "ChallengeType": "EarnStars",
+      "TargetValue": 90,
+      "TargetItem": "",
+      "RewardType": "Gems",
+      "RewardAmount": 20,
+      "RewardItemId": ""
+    },
+    {
+      "Id": "weekly_earn_60_stars",
+      "Description": "Earn 60 stars",
+      "ChallengeType": "EarnStars",
+      "TargetValue": 60,
+      "TargetItem": "",
+      "RewardType": "Coins",
+      "RewardAmount": 600,
+      "RewardItemId": ""
+    },
+    {
+      "Id": "weekly_destroy_250_obstacles",
+      "Description": "Destroy 250 obstacles",
+      "ChallengeType": "DestroyObstacles",
+      "TargetValue": 250,
+      "TargetItem": "",
+      "RewardType": "Coins",
+      "RewardAmount": 1000,
+      "RewardItemId": ""
+    },
+    {
+      "Id": "weekly_destroy_100_ice",
+      "Description": "Destroy 100 Ice Blocks",
+      "ChallengeType": "DestroyObstacles",
+      "TargetValue": 100,
+      "TargetItem": "IceBlock",
+      "RewardType": "Chest",
+      "RewardAmount": 1,
+      "RewardItemId": "Silver"
+    },
+    {
+      "Id": "weekly_use_20_boosters",
+      "Description": "Use 20 boosters",
+      "ChallengeType": "UseBoosters",
+      "TargetValue": 20,
+      "TargetItem": "",
+      "RewardType": "Gems",
+      "RewardAmount": 15,
+      "RewardItemId": ""
+    }
+  ]
+}

@@ -38,6 +38,71 @@ namespace Tetriblox.Services.Save
         /// Unlocked and active progress metrics for achievements.
         /// </summary>
         public List<PlayerAchievementRecord> Achievements = new();
+
+        /// <summary>
+        /// Active daily/weekly challenge selection and progress.
+        /// </summary>
+        public PlayerChallengeState Challenges = new();
+
+        /// <summary>
+        /// Player identity (Sprint 13) - populated by IAuthenticationService, synced by ICloudSaveService.
+        /// </summary>
+        public PlayerAccount Account = new();
+
+        /// <summary>
+        /// Local personal-best scores per leaderboard id (Sprint 13) - see ILeaderboardService.
+        /// </summary>
+        public List<LeaderboardPersonalBest> LeaderboardBests = new();
+
+        /// <summary>
+        /// Transaction ids already applied, so a replayed/duplicate purchase callback can't grant
+        /// the same reward twice (Sprint 13 Part 11 security).
+        /// </summary>
+        public List<string> ProcessedPurchaseIds = new();
+    }
+
+    /// <summary>
+    /// Player identity/account state - Sprint 13 Part 2.
+    /// </summary>
+    [Serializable]
+    public class PlayerAccount
+    {
+        public string PlayerId = string.Empty;
+        public string DisplayName = string.Empty;
+        public string AvatarId = string.Empty;
+        public string DeviceId = string.Empty;
+        public string LastSyncTime = string.Empty;
+        public bool IsAnonymous = true;
+    }
+
+    /// <summary>
+    /// A player's best recorded score for one leaderboard id - Sprint 13 Part 4.
+    /// </summary>
+    [Serializable]
+    public class LeaderboardPersonalBest
+    {
+        public string LeaderboardId = string.Empty;
+        public int BestScore = 0;
+        public string AchievedAtIso = string.Empty;
+    }
+
+    /// <summary>
+    /// Tracks the currently active daily and weekly challenge, their progress, and claim state.
+    /// </summary>
+    [Serializable]
+    public class PlayerChallengeState
+    {
+        public string CurrentDailyChallengeId = string.Empty;
+        public int DailyProgress = 0;
+        public bool DailyCompleted = false;
+        public bool DailyRewardClaimed = false;
+        public string LastDailyChallengeDate = string.Empty;
+
+        public string CurrentWeeklyChallengeId = string.Empty;
+        public int WeeklyProgress = 0;
+        public bool WeeklyCompleted = false;
+        public bool WeeklyRewardClaimed = false;
+        public string LastWeeklyChallengeDate = string.Empty;
     }
 
     /// <summary>
@@ -57,6 +122,9 @@ namespace Tetriblox.Services.Save
         public int PlayerLevel = 1;
         public int PlayerXp = 0;
         public int XpNeededForNextLevel = 100;
+
+        /// <summary>Sprint 15: true once the first-time gameplay tutorial has been shown/dismissed.</summary>
+        public bool HasSeenTutorial = false;
     }
 
     [Serializable]
@@ -134,6 +202,14 @@ namespace Tetriblox.Services.Save
         public string Language = "en";
         public bool VibrationEnabled = true;
         public bool PowerSaverEnabled = false;
+
+        // Sprint 12 Accessibility
+        /// <summary>"None"/"Protanopia"/"Deuteranopia"/"Tritanopia".</summary>
+        public string ColorBlindMode = "None";
+        public bool ReducedMotion = false;
+        public bool ReducedParticles = false;
+        public bool LargeTextMode = false;
+        public bool HighContrastMode = false;
     }
 
     /// <summary>
@@ -164,6 +240,13 @@ namespace Tetriblox.Services.Save
         public int PerfectWins = 0;
         public int GamesPlayed = 0;
         public int TotalLosses = 0;
+
+        // Sprint 11 Statistics
+        public int BossWins = 0;
+        public int PerfectClears = 0;
+
+        /// <summary>Fastest level completion time in seconds. -1 means no completion recorded yet.</summary>
+        public float FastestLevelCompletionSeconds = -1f;
     }
 
     /// <summary>

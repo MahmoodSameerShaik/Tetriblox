@@ -75,7 +75,9 @@ namespace Tetriblox.Gameplay
 
         public string SerializeReplay()
         {
-            return JsonUtility.ToJson(_currentRecord, true);
+            // pretty-print off: same valid JSON format/schema, meaningfully smaller on disk for
+            // longer levels - LoadFromFile/JsonUtility.FromJson round-trips identically either way.
+            return JsonUtility.ToJson(_currentRecord, false);
         }
 
         public void SaveToFile(string filePath)

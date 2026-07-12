@@ -68,7 +68,7 @@ namespace Tetriblox.Presentation.Game
         {
             // Wait for bootstrapper to be fully configured
             yield return new WaitForSecondsRealtime(0.2f);
-            Bootstrapper bootstrapper = FindObjectOfType<Bootstrapper>();
+            Bootstrapper bootstrapper = FindFirstObjectByType<Bootstrapper>();
             if (bootstrapper != null && bootstrapper.Container != null)
             {
                 var eventBus = bootstrapper.Container.Resolve<IEventBus>();
@@ -132,24 +132,20 @@ namespace Tetriblox.Presentation.Game
             _isShowing = false;
         }
 
-        private IEnumerator ShowToastRoutine(ToastData data)
-        {
-            if (_toastCanvas == null) yield break;
+        private const string PoolKey = "ToastCard";
 
-            // Create notification card
-            GameObject toastObj = new GameObject("ToastNotificationCard", typeof(RectTransform), typeof(Image));
-            toastObj.transform.SetParent(_toastCanvas.transform, false);
+        private GameObject CreateToastCard()
+        {
+            GameObject toastObj = new GameObject("ToastNotificationCard", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
 
             RectTransform rt = toastObj.GetComponent<RectTransform>();
             rt.anchorMin = new Vector2(0.5f, 1f);
             rt.anchorMax = new Vector2(0.5f, 1f);
             rt.pivot = new Vector2(0.5f, 1f);
             rt.sizeDelta = new Vector2(900, 160);
-            rt.anchoredPosition = new Vector2(0, 180); // Start off-screen above
 
             Image img = toastObj.GetComponent<Image>();
             UIDesignSystem.StylePrimaryCard(img, true);
-            img.color = new Color(0.08f, 0.09f, 0.14f, 0.95f); // Glass dark color
 
             // Color highlight stripe on the left
             GameObject stripe = new GameObject("Stripe", typeof(RectTransform), typeof(Image));
@@ -160,14 +156,12 @@ namespace Tetriblox.Presentation.Game
             stripeRt.pivot = new Vector2(0, 0.5f);
             stripeRt.sizeDelta = new Vector2(16, 0);
             stripeRt.anchoredPosition = Vector2.zero;
-            stripe.GetComponent<Image>().color = data.HeaderColor;
 
             // Title label
             GameObject titleObj = new GameObject("TitleText", typeof(RectTransform), typeof(Text));
             titleObj.transform.SetParent(toastObj.transform, false);
             Text titleTxt = titleObj.GetComponent<Text>();
-            titleTxt.text = data.Title;
-            titleTxt.font = _titleFont;
+            titleTxt.font = _titleFont!;
             titleTxt.fontSize = 32;
             titleTxt.color = Color.white;
             titleTxt.alignment = TextAnchor.MiddleLeft;
@@ -181,8 +175,7 @@ namespace Tetriblox.Presentation.Game
             GameObject msgObj = new GameObject("MessageText", typeof(RectTransform), typeof(Text));
             msgObj.transform.SetParent(toastObj.transform, false);
             Text msgTxt = msgObj.GetComponent<Text>();
-            msgTxt.text = data.Message;
-            msgTxt.font = _bodyFont;
+            msgTxt.font = _bodyFont!;
             msgTxt.fontSize = 24;
             msgTxt.color = new Color(0.7f, 0.73f, 0.82f, 1f);
             msgTxt.alignment = TextAnchor.MiddleLeft;
@@ -191,6 +184,27 @@ namespace Tetriblox.Presentation.Game
             msgRt.anchorMax = new Vector2(1, 0.5f);
             msgRt.sizeDelta = new Vector2(-60, -20);
             msgRt.anchoredPosition = new Vector2(40, 10);
+
+            return toastObj;
+        }
+
+        private IEnumerator ShowToastRoutine(ToastData data)
+        {
+            if (_toastCanvas == null) yield break;
+
+            // Rent a pooled card instead of building one from scratch every toast.
+            GameObject toastObj = PoolManager.Instance.SpawnFromFactory(PoolKey, CreateToastCard, _toastCanvas.transform);
+
+            RectTransform rt = toastObj.GetComponent<RectTransform>();
+            rt.anchoredPosition = new Vector2(0, 180); // Start off-screen above
+
+            toastObj.GetComponent<Image>().color = new Color(0.08f, 0.09f, 0.14f, 0.95f); // Glass dark color
+            toastObj.transform.Find("Stripe").GetComponent<Image>().color = data.HeaderColor;
+            toastObj.transform.Find("TitleText").GetComponent<Text>().text = data.Title;
+            toastObj.transform.Find("MessageText").GetComponent<Text>().text = data.Message;
+
+            CanvasGroup group = toastObj.GetComponent<CanvasGroup>();
+            group.alpha = 1f; // reset in case this instance faded out on its previous use
 
             // Slide in animation (0 to -100 offset)
             float elapsed = 0f;
@@ -215,7 +229,6 @@ namespace Tetriblox.Presentation.Game
             elapsed = 0f;
             duration = 0.3f;
             Vector2 exitPos = new Vector2(0, 200);
-            CanvasGroup group = toastObj.AddComponent<CanvasGroup>();
 
             while (elapsed < duration)
             {
@@ -227,7 +240,7 @@ namespace Tetriblox.Presentation.Game
                 yield return null;
             }
 
-            Destroy(toastObj);
+            PoolManager.Instance.DespawnToFactory(PoolKey, toastObj);
         }
     }
 }

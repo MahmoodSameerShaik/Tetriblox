@@ -27,8 +27,8 @@ namespace Tetriblox.Presentation.Game
         }
 
         private AchievementManager? _manager;
-        private Font? _titleFont;
-        private Font? _bodyFont;
+        private Font _titleFont = null!;
+        private Font _bodyFont = null!;
         private GameObject? _listContainer;
 
         private void Init(AchievementManager manager, Font titleFont, Font bodyFont)
@@ -109,7 +109,7 @@ namespace Tetriblox.Presentation.Game
             // Clear existing children
             foreach (Transform child in _listContainer.transform) Destroy(child.gameObject);
 
-            Bootstrapper bootstrapper = FindObjectOfType<Bootstrapper>();
+            Bootstrapper bootstrapper = FindFirstObjectByType<Bootstrapper>();
             var saveService = bootstrapper?.Container.Resolve<Services.Save.ISaveService>();
             if (saveService == null) return;
 

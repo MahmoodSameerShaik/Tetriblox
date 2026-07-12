@@ -23,7 +23,7 @@
     }
   },
   "PieceSequence": [],
-  "PlacementLimit": 11,
+  "PlacementLimit": 36,
   "AllowedPieceTypes": [
     "I",
     "O",

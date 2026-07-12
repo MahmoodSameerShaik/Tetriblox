@@ -196,7 +196,7 @@ namespace Tetriblox.Presentation.Theme
         public static WorldTheme GetTheme(int worldNumber)
         {
             TextAsset worldAsset = Resources.Load<TextAsset>($"Worlds/world_{worldNumber}");
-            WorldDefinition world = null;
+            WorldDefinition? world = null;
             if (worldAsset != null)
             {
                 try

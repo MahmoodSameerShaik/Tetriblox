@@ -1,14 +1,22 @@
 using UnityEngine;
+using Tetriblox.Infrastructure.Logging;
 
 namespace Tetriblox.Presentation.Game
 {
+    /// <summary>
+    /// No real audio assets exist in this project (Assets/_Project/Audio is empty) - this stays a
+    /// stub until real sound content is produced, tracked in RELEASE_CHECKLIST.md.
+    /// </summary>
     public class AudioManager : MonoBehaviour
     {
         public static AudioManager? Instance { get; private set; }
 
+        private ITetribloxLogger? _logger;
+
         private void Awake()
         {
             Instance = this;
+            _logger = FindFirstObjectByType<Bootstrapper>()?.Container.Resolve<ITetribloxLogger>();
         }
 
         public void PlayBooster() => PlaySFX("sfx_booster_activate");
@@ -22,7 +30,7 @@ namespace Tetriblox.Presentation.Game
         private void PlaySFX(string name)
         {
             // Logging audio triggers as stubs for future sprint asset bindings
-            Debug.Log($"[AUDIO] Playing sound effect: {name}");
+            _logger?.Log(LogSeverity.Verbose, $"Playing sound effect: {name}", "AUDIO");
         }
     }
 }

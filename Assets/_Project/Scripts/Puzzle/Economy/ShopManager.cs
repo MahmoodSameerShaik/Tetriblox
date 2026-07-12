@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Tetriblox.Services;
 using Tetriblox.Services.Save;
 using Tetriblox.Infrastructure.Logging;
 using Tetriblox.Infrastructure.Events;
@@ -67,6 +68,8 @@ namespace Tetriblox.Puzzle.Economy
         private readonly RewardService _rewardService;
         private readonly IEventBus _eventBus;
         private readonly ITetribloxLogger _logger;
+        private readonly RemoteConfigManager _remoteConfig;
+        private readonly IAnalyticsService _analytics;
 
         private readonly Dictionary<string, BoosterPriceConfig> _boosterPrices = new();
         private readonly Dictionary<string, CoinBundleConfig> _coinBundles = new();
@@ -76,13 +79,26 @@ namespace Tetriblox.Puzzle.Economy
             ISaveService saveService,
             RewardService rewardService,
             IEventBus eventBus,
-            ITetribloxLogger logger)
+            ITetribloxLogger logger,
+            RemoteConfigManager remoteConfig,
+            IAnalyticsService analytics)
         {
             _saveService = saveService;
             _rewardService = rewardService;
             _eventBus = eventBus;
             _logger = logger;
+            _remoteConfig = remoteConfig;
+            _analytics = analytics;
             LoadConfig();
+        }
+
+        /// <summary>Coin cost to actually charge for a booster - a remote config override
+        /// (shop_price_override_&lt;boosterId&gt;) takes precedence over the local economy.json price
+        /// when present, letting prices be tuned without a build.</summary>
+        private int GetEffectiveCoinCost(BoosterPriceConfig config)
+        {
+            int overridePrice = _remoteConfig.GetShopPriceOverride(config.BoosterId);
+            return overridePrice >= 0 ? overridePrice : config.CoinCost;
         }
 
         private void LoadConfig()
@@ -130,6 +146,12 @@ namespace Tetriblox.Puzzle.Economy
         }
 
         public IReadOnlyCollection<BoosterPriceConfig> GetBoosterPrices() => _boosterPrices.Values;
+
+        /// <summary>Public display-price lookup - matches exactly what BuyBooster will charge,
+        /// including any active remote config price override, so the shop UI never shows a
+        /// different price than what gets deducted.</summary>
+        public int GetDisplayCoinCost(string boosterId) =>
+            _boosterPrices.TryGetValue(boosterId, out var config) ? GetEffectiveCoinCost(config) : 0;
         public IReadOnlyCollection<CoinBundleConfig> GetCoinBundles() => _coinBundles.Values;
         public IReadOnlyCollection<GemBundleConfig> GetGemBundles() => _gemBundles.Values;
 
@@ -137,12 +159,13 @@ namespace Tetriblox.Puzzle.Economy
         {
             if (!_boosterPrices.TryGetValue(boosterId, out var config)) return false;
 
+            int coinCost = GetEffectiveCoinCost(config);
             var saveData = _saveService.CurrentSaveData;
-            if (saveData.Inventory.Coins >= config.CoinCost)
+            if (saveData.Inventory.Coins >= coinCost)
             {
                 // Deduct coins
-                saveData.Inventory.Coins -= config.CoinCost;
-                saveData.Inventory.CoinsSpent += config.CoinCost;
+                saveData.Inventory.Coins -= coinCost;
+                saveData.Inventory.CoinsSpent += coinCost;
                 saveData.Inventory.BoostersPurchased++;
 
                 // Track analytics on booster save slot
@@ -150,7 +173,7 @@ namespace Tetriblox.Puzzle.Economy
                 if (bState != null)
                 {
                     bState.Purchased++;
-                    bState.CoinsSpent += config.CoinCost;
+                    bState.CoinsSpent += coinCost;
                 }
 
                 _saveService.Save();
@@ -158,7 +181,8 @@ namespace Tetriblox.Puzzle.Economy
                 // Grant booster
                 _rewardService.GrantReward(RewardType.Booster, boosterId, 1, "ShopPurchase");
 
-                _eventBus.Publish(new ShopPurchaseCompletedEvent(boosterId, "Coins", config.CoinCost));
+                _eventBus.Publish(new ShopPurchaseCompletedEvent(boosterId, "Coins", coinCost));
+                _analytics.LogEvent("shop_purchase", new Dictionary<string, object> { { "item_id", boosterId }, { "currency", "Coins" }, { "price", coinCost } });
                 return true;
             }
 
@@ -182,6 +206,7 @@ namespace Tetriblox.Puzzle.Economy
                 _rewardService.GrantReward(RewardType.Coins, "", config.CoinsAmount, "CoinsShopBundle");
 
                 _eventBus.Publish(new ShopPurchaseCompletedEvent(bundleId, "Diamonds", config.GemCost));
+                _analytics.LogEvent("shop_purchase", new Dictionary<string, object> { { "item_id", bundleId }, { "currency", "Diamonds" }, { "price", config.GemCost } });
                 return true;
             }
 
@@ -195,8 +220,9 @@ namespace Tetriblox.Puzzle.Economy
 
             // Grant gems (Mock USD packs)
             _rewardService.GrantReward(RewardType.Gems, "", config.GemsAmount, "GemsShopBundle");
-            
+
             _eventBus.Publish(new ShopPurchaseCompletedEvent(bundleId, "USD", 0));
+            _analytics.LogEvent("shop_purchase", new Dictionary<string, object> { { "item_id", bundleId }, { "currency", "USD" }, { "price", config.PriceUSD } });
             return true;
         }
     }

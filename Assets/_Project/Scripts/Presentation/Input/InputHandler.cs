@@ -1,6 +1,7 @@
 using UnityEngine;
 using Tetriblox.Gameplay;
 using Tetriblox.Gameplay.Commands;
+using Tetriblox.Infrastructure.Logging;
 using Tetriblox.Presentation.Game;
 
 namespace Tetriblox.Presentation.Input
@@ -13,6 +14,7 @@ namespace Tetriblox.Presentation.Input
     {
         private GameController? _gameController;
         private RectTransform? _boardFrameRt;
+        private ITetribloxLogger? _logger;
 
         // Gesture tracking variables
         private bool _isDraggingOnBoard = false;
@@ -25,10 +27,11 @@ namespace Tetriblox.Presentation.Input
 
         private void Start()
         {
+            _logger = FindFirstObjectByType<Bootstrapper>()?.Container.Resolve<ITetribloxLogger>();
             _gameController = FindFirstObjectByType<GameController>();
             if (_gameController == null)
             {
-                Debug.LogWarning("[INPUT_HANDLER] GameController not found in active scene. Inputs will be inactive.");
+                _logger?.Log(LogSeverity.Warning, "GameController not found in active scene. Inputs will be inactive.", "INPUT_HANDLER");
             }
         }
 

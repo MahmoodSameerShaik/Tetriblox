@@ -55,6 +55,11 @@ namespace Tetriblox.Puzzle.Economy
     /// </summary>
     public class RewardService
     {
+        /// <summary>Upper sanity bound for a single reward grant - no legitimate single reward
+        /// (level completion, chest, ad bonus, etc.) should ever reach this, so anything above it
+        /// is treated as an invalid/corrupted/malicious call rather than granted as-is.</summary>
+        private const int MaxReasonableRewardAmount = 1_000_000;
+
         private readonly ISaveService _saveService;
         private readonly IInventoryService _inventoryService;
         private readonly IEventBus _eventBus;
@@ -71,6 +76,12 @@ namespace Tetriblox.Puzzle.Economy
         public void GrantReward(RewardType type, string id, int amount, string source)
         {
             if (amount <= 0) return;
+
+            if (amount > MaxReasonableRewardAmount)
+            {
+                _logger.Log(LogSeverity.Warning, $"Rejected reward grant: {type} {id} amount {amount} exceeds sanity bound ({MaxReasonableRewardAmount}). Source: {source}", "REWARDS");
+                return;
+            }
 
             var saveData = _saveService.CurrentSaveData;
             _logger.Log(LogSeverity.Info, $"Granting Reward: {type} {id} (x{amount}) from source: {source}", "REWARDS");

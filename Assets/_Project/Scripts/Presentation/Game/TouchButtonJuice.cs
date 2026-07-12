@@ -28,7 +28,6 @@ namespace Tetriblox.Presentation.Game
         public Action? OnRepeated;
 
         private bool _isPressed = false;
-        private bool _isHovered = false;
         private Coroutine? _scaleTween;
         private Coroutine? _repeatRoutine;
         private Image? _buttonImage;
@@ -75,10 +74,12 @@ namespace Tetriblox.Presentation.Game
         public void OnPointerEnter(PointerEventData eventData)
         {
             if (IsDisabled) return;
-            _isHovered = true;
             // Subtle hover scale (useful in Editor / desktop)
             if (_scaleTween != null) StopCoroutine(_scaleTween);
-            _scaleTween = StartCoroutine(UIAnimation.TweenScale(transform, transform.localScale, Vector3.one * 1.05f, 0.12f, EasingType.EaseOutCubic));
+            if (gameObject.activeInHierarchy)
+            {
+                _scaleTween = StartCoroutine(UIAnimation.TweenScale(transform, transform.localScale, Vector3.one * 1.05f, 0.12f, EasingType.EaseOutCubic));
+            }
         }
 
         public void OnPointerDown(PointerEventData eventData)
@@ -87,19 +88,25 @@ namespace Tetriblox.Presentation.Game
             _isPressed = true;
             _audioService?.PlayButton();
             _hapticsService?.VibrateSelection();
-            OnPressed?.Invoke();
 
             if (_buttonImage != null)
                 _buttonImage.color = Color.Lerp(_originalColor, UIDesignSystem.GlowColor, 0.4f);
 
             if (_scaleTween != null) StopCoroutine(_scaleTween);
-            _scaleTween = StartCoroutine(UIAnimation.TweenScale(transform, transform.localScale, Vector3.one * 0.87f, 0.08f, EasingType.EaseOutCubic));
+            if (gameObject.activeInHierarchy)
+            {
+                _scaleTween = StartCoroutine(UIAnimation.TweenScale(transform, transform.localScale, Vector3.one * 0.87f, 0.08f, EasingType.EaseOutCubic));
+            }
 
-            if (EnableLongPressRepeat)
+            if (EnableLongPressRepeat && gameObject.activeInHierarchy)
             {
                 if (_repeatRoutine != null) StopCoroutine(_repeatRoutine);
                 _repeatRoutine = StartCoroutine(LongPressLoop());
             }
+
+            // Fires last: OnPressed may deactivate or destroy this GameObject (e.g. a popup's
+            // close button) - nothing after this point may assume the object is still alive.
+            OnPressed?.Invoke();
         }
 
         public void OnPointerUp(PointerEventData eventData)
@@ -109,13 +116,15 @@ namespace Tetriblox.Presentation.Game
 
         public void OnPointerExit(PointerEventData eventData)
         {
-            _isHovered = false;
             if (_isPressed) ReleaseButton();
             else
             {
                 // Return from hover scale
                 if (_scaleTween != null) StopCoroutine(_scaleTween);
-                _scaleTween = StartCoroutine(UIAnimation.TweenScale(transform, transform.localScale, Vector3.one, 0.18f, EasingType.EaseOutCubic));
+                if (gameObject.activeInHierarchy)
+                {
+                    _scaleTween = StartCoroutine(UIAnimation.TweenScale(transform, transform.localScale, Vector3.one, 0.18f, EasingType.EaseOutCubic));
+                }
             }
         }
 
@@ -127,7 +136,10 @@ namespace Tetriblox.Presentation.Game
             if (_buttonImage != null) _buttonImage.color = _originalColor;
 
             if (_scaleTween != null) StopCoroutine(_scaleTween);
-            _scaleTween = StartCoroutine(UIAnimation.TweenScale(transform, transform.localScale, Vector3.one, 0.25f, EasingType.Spring));
+            if (gameObject.activeInHierarchy)
+            {
+                _scaleTween = StartCoroutine(UIAnimation.TweenScale(transform, transform.localScale, Vector3.one, 0.25f, EasingType.Spring));
+            }
 
             if (_repeatRoutine != null)
             {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using Tetriblox.Presentation.Animations;
 using UnityEngine;
 using UnityEngine.UI;
@@ -12,6 +13,13 @@ namespace Tetriblox.Presentation.Game
     /// </summary>
     public class ParticleManager : MonoBehaviour
     {
+        /// <summary>
+        /// Accessibility: when true, every burst spawns roughly a third as many particles.
+        /// Set once from PlayerSettings.ReducedParticles rather than threading a flag through
+        /// every call site.
+        /// </summary>
+        public static bool ReducedParticles = false;
+
         [Header("Optional Particle Prefabs")]
         public GameObject? LandingPrefab;
         public GameObject? RotationPrefab;
@@ -143,6 +151,88 @@ namespace Tetriblox.Presentation.Game
             StartCoroutine(SpawnProceduralBurst(worldPosition, new Color(0.4f, 0.88f, 1f, 0.95f), count: 16, speed: 5.5f, size: 0.22f));
         }
 
+        /// <summary>Fiery radial burst for TntBlock detonation.</summary>
+        public void PlayExplosionEffect(Vector3 worldPosition)
+        {
+            StartCoroutine(SpawnProceduralBurst(worldPosition, new Color(1f, 0.55f, 0.1f, 1f), count: 22, speed: 8f, size: 0.3f));
+            StartCoroutine(SpawnProceduralBurst(worldPosition, new Color(1f, 0.85f, 0.3f, 0.9f), count: 10, speed: 4f, size: 0.2f));
+        }
+
+        /// <summary>Grey/brown debris burst for a StoneBlock crumbling at 0 integrity.</summary>
+        public void PlayStoneBreakEffect(Vector3 worldPosition)
+        {
+            StartCoroutine(SpawnProceduralBurst(worldPosition, new Color(0.55f, 0.52f, 0.48f, 1f), count: 14, speed: 4.5f, size: 0.22f));
+        }
+
+        /// <summary>Bigger, brighter victory burst for clearing the entire board.</summary>
+        public void PlayPerfectClearEffect(Vector3 worldPosition)
+        {
+            Color[] colors = { Color.white, new Color(0.6f, 0.9f, 1f), new Color(1f, 0.95f, 0.5f) };
+            for (int i = 0; i < colors.Length; i++)
+            {
+                StartCoroutine(SpawnProceduralBurst(worldPosition + UnityEngine.Random.insideUnitSphere * 0.6f, colors[i], count: 16, speed: 8f, size: 0.32f));
+            }
+        }
+
+        /// <summary>Sharp red impact burst when a boss core takes damage.</summary>
+        public void PlayBossAttackEffect(Vector3 worldPosition)
+        {
+            StartCoroutine(SpawnProceduralBurst(worldPosition, new Color(0.95f, 0.2f, 0.2f, 1f), count: 10, speed: 5f, size: 0.2f));
+        }
+
+        /// <summary>Large multi-color burst for a boss defeat - bigger than a regular explosion.</summary>
+        public void PlayBossDefeatEffect(Vector3 worldPosition)
+        {
+            Color[] colors = { new Color(1f, 0.4f, 0.1f), new Color(1f, 0.85f, 0.2f), Color.white, new Color(0.9f, 0.2f, 0.9f) };
+            for (int i = 0; i < colors.Length; i++)
+            {
+                StartCoroutine(SpawnProceduralBurst(worldPosition + UnityEngine.Random.insideUnitSphere * 0.7f, colors[i], count: 18, speed: 9f, size: 0.34f));
+            }
+        }
+
+        // ── Sprint 12 Phase 3: rest of the Part 8 particle library ──────
+        /// <summary>Slow-rising grey puffs, layered after an explosion for extra weight.</summary>
+        public void PlaySmokeEffect(Vector3 worldPosition)
+        {
+            StartCoroutine(SpawnProceduralBurst(worldPosition, new Color(0.5f, 0.5f, 0.52f, 0.55f), count: 8, speed: 1.5f, size: 0.3f));
+        }
+
+        /// <summary>Fast, hot upward sparks - Volcano boss idle/attack flavor.</summary>
+        public void PlayFireEffect(Vector3 worldPosition)
+        {
+            StartCoroutine(SpawnProceduralBurst(worldPosition, new Color(1f, 0.5f, 0.1f, 1f), count: 10, speed: 4f, size: 0.16f));
+        }
+
+        /// <summary>Gentle green drift - Forest Guardian boss idle/attack flavor.</summary>
+        public void PlayLeavesEffect(Vector3 worldPosition)
+        {
+            StartCoroutine(SpawnProceduralBurst(worldPosition, new Color(0.4f, 0.75f, 0.3f, 0.9f), count: 9, speed: 2.5f, size: 0.16f));
+        }
+
+        /// <summary>Cool blue droplets.</summary>
+        public void PlayWaterEffect(Vector3 worldPosition)
+        {
+            StartCoroutine(SpawnProceduralBurst(worldPosition, new Color(0.3f, 0.6f, 0.95f, 0.85f), count: 10, speed: 3.5f, size: 0.14f));
+        }
+
+        /// <summary>Shimmering purple-pink sparkle - collectible/reward flavor.</summary>
+        public void PlayMagicEffect(Vector3 worldPosition)
+        {
+            StartCoroutine(SpawnProceduralBurst(worldPosition, new Color(0.75f, 0.4f, 1f, 0.95f), count: 14, speed: 3.8f, size: 0.2f));
+        }
+
+        /// <summary>Swirling purple burst for a block entering/exiting a PortalTile.</summary>
+        public void PlayPortalEffect(Vector3 worldPosition)
+        {
+            StartCoroutine(SpawnProceduralBurst(worldPosition, new Color(0.6f, 0.2f, 0.85f, 0.95f), count: 14, speed: 4.5f, size: 0.2f));
+        }
+
+        /// <summary>Sharp red spark for a LaserTile's periodic ambient pulse.</summary>
+        public void PlayLaserSparkEffect(Vector3 worldPosition)
+        {
+            StartCoroutine(SpawnProceduralBurst(worldPosition, new Color(1f, 0.2f, 0.2f, 0.9f), count: 5, speed: 3f, size: 0.1f));
+        }
+
         /// <summary>
         /// Spawns a floating "+score" text that rises from worldPosition and fades out.
         /// Called on line clear to show score reward feedback.
@@ -180,26 +270,69 @@ namespace Tetriblox.Presentation.Game
         }
         #endregion
 
+        #region Object Pooling
+        // Every burst previously created N GameObjects (plus a container) and destroyed them
+        // 0.6s later - real GC churn under frequent line-clear/combo play. Pooled particles are
+        // deactivated and returned instead, reused by the next burst.
+        private readonly Stack<GameObject> _particlePool = new();
+        private const int MaxPooledParticles = 128;
+
+        private GameObject RentParticle()
+        {
+            GameObject p;
+            if (_particlePool.Count > 0)
+            {
+                p = _particlePool.Pop();
+                p.SetActive(true);
+            }
+            else
+            {
+                p = new GameObject("PooledParticle");
+                p.AddComponent<SpriteRenderer>();
+            }
+            return p;
+        }
+
+        private void ReturnParticle(GameObject p)
+        {
+            if (p == null) return;
+            p.SetActive(false);
+            p.transform.SetParent(transform, false);
+            if (_particlePool.Count < MaxPooledParticles)
+            {
+                _particlePool.Push(p);
+            }
+            else
+            {
+                Destroy(p);
+            }
+        }
+
+        /// <summary>Test/diagnostics-only: total pooled + currently-active particle GameObjects tracked by this manager.</summary>
+        public int PooledParticleCount => _particlePool.Count;
+        #endregion
+
         #region Procedural Juice Emitters
         private IEnumerator SpawnProceduralBurst(Vector3 center, Color color, int count, float speed, float size)
         {
-            GameObject container = new GameObject("ProceduralBurst");
-            container.transform.position = center;
+            if (ReducedParticles) count = Mathf.Max(1, count / 3);
 
+            GameObject[] particleObjs = new GameObject[count];
             SpriteRenderer[] particles = new SpriteRenderer[count];
             Vector3[] velocities = new Vector3[count];
 
             for (int i = 0; i < count; i++)
             {
-                GameObject p = new GameObject($"Particle_{i}");
-                p.transform.SetParent(container.transform);
-                p.transform.localPosition = Vector3.zero;
+                GameObject p = RentParticle();
+                p.transform.SetParent(null, true);
+                p.transform.position = center;
                 p.transform.localScale = Vector3.one * size;
 
-                SpriteRenderer sr = p.AddComponent<SpriteRenderer>();
+                SpriteRenderer sr = p.GetComponent<SpriteRenderer>();
                 sr.sprite = CreateQuadSprite();
                 sr.color = color;
                 sr.sortingOrder = 100;
+                particleObjs[i] = p;
                 particles[i] = sr;
 
                 float angle = UnityEngine.Random.Range(0f, 360f) * Mathf.Deg2Rad;
@@ -211,20 +344,19 @@ namespace Tetriblox.Presentation.Game
             float elapsed = 0f;
             while (elapsed < duration)
             {
-                if (container == null) yield break;
                 elapsed += Time.deltaTime;
                 float t = elapsed / duration;
 
                 for (int i = 0; i < count; i++)
                 {
-                    if (particles[i] != null)
+                    if (particleObjs[i] != null)
                     {
-                        particles[i].transform.localPosition += velocities[i] * Time.deltaTime;
+                        particleObjs[i].transform.position += velocities[i] * Time.deltaTime;
                         // Add gravity drop to particles
                         velocities[i] += Vector3.down * 9.8f * Time.deltaTime;
                         // Scale and fade
                         float scale = Mathf.Lerp(size, 0f, UIAnimation.Evaluate(EasingType.EaseInCubic, t));
-                        particles[i].transform.localScale = Vector3.one * scale;
+                        particleObjs[i].transform.localScale = Vector3.one * scale;
                         Color c = color;
                         c.a = Mathf.Lerp(color.a, 0f, t);
                         particles[i].color = c;
@@ -233,7 +365,10 @@ namespace Tetriblox.Presentation.Game
                 yield return null;
             }
 
-            if (container != null) Destroy(container);
+            for (int i = 0; i < count; i++)
+            {
+                ReturnParticle(particleObjs[i]);
+            }
         }
 
         private static Sprite? _quadSprite;
@@ -258,21 +393,30 @@ namespace Tetriblox.Presentation.Game
             return _quadSprite;
         }
 
-        private IEnumerator FloatingScoreRoutine(Vector3 worldPos, int value, Transform? canvasParent)
-        {
-            // Create a text label in world space that floats upward and fades
-            GameObject obj = new GameObject("FloatingScore");
-            obj.transform.position = worldPos;
+        private const string FloatingScorePoolKey = "FloatingScoreText";
 
-            // Use a 3D TextMesh for world-space display
+        private static GameObject CreateFloatingScoreObject()
+        {
+            GameObject obj = new GameObject("FloatingScore");
             TextMesh tm = obj.AddComponent<TextMesh>();
-            tm.text = value > 0 ? $"+{value}" : value.ToString();
             tm.fontSize = 18;
-            tm.color = new Color(1f, 0.9f, 0.2f, 1f);
             tm.anchor = TextAnchor.MiddleCenter;
             tm.alignment = TextAlignment.Center;
             MeshRenderer mr = obj.GetComponent<MeshRenderer>();
             if (mr != null) mr.sortingOrder = 200;
+            return obj;
+        }
+
+        private IEnumerator FloatingScoreRoutine(Vector3 worldPos, int value, Transform? canvasParent)
+        {
+            // World-space text label - rent a pooled instance instead of Instantiate/Destroy per call.
+            GameObject obj = PoolManager.Instance.SpawnFromFactory(FloatingScorePoolKey, CreateFloatingScoreObject);
+            obj.transform.SetParent(null, true); // detach from the pool manager's transform - this is world space, not UI
+            obj.transform.position = worldPos;
+
+            TextMesh tm = obj.GetComponent<TextMesh>();
+            tm.text = value > 0 ? $"+{value}" : value.ToString();
+            tm.color = new Color(1f, 0.9f, 0.2f, 1f);
 
             float duration = 1.1f;
             float elapsed = 0f;
@@ -290,7 +434,7 @@ namespace Tetriblox.Presentation.Game
                 yield return null;
             }
 
-            if (obj != null) Destroy(obj);
+            if (obj != null) PoolManager.Instance.DespawnToFactory(FloatingScorePoolKey, obj);
         }
         #endregion
     }

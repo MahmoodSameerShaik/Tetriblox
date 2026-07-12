@@ -21,13 +21,24 @@ namespace Tetriblox.Presentation.Game
             Instance = this;
         }
 
+        private const string PoolKey = "FloatingText";
+
+        private static GameObject CreateTextObject()
+        {
+            GameObject textObj = new GameObject("FloatingText", typeof(RectTransform), typeof(Text));
+            Shadow shadow = textObj.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0, 0, 0, 0.7f);
+            shadow.effectDistance = new Vector2(2, -2);
+            return textObj;
+        }
+
         public void CreateFloatingText(Vector3 worldPos, string text, Color color, float scale = 1.0f)
         {
             var canvas = GameObject.Find("Canvas");
             if (canvas == null) return;
 
-            GameObject textObj = new GameObject("FloatingText", typeof(RectTransform), typeof(Text));
-            textObj.transform.SetParent(canvas.transform, false);
+            GameObject textObj = PoolManager.Instance.SpawnFromFactory(PoolKey, CreateTextObject, canvas.transform);
+            textObj.transform.localScale = Vector3.one;
 
             Vector2 screenPos;
             Camera mainCam = Camera.main;
@@ -55,10 +66,6 @@ namespace Tetriblox.Presentation.Game
             t.alignment = TextAnchor.MiddleCenter;
             t.horizontalOverflow = HorizontalWrapMode.Overflow;
             t.verticalOverflow = VerticalWrapMode.Overflow;
-
-            var shadow = textObj.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0, 0, 0, 0.7f);
-            shadow.effectDistance = new Vector2(2, -2);
 
             StartCoroutine(AnimateText(textObj, t));
         }
@@ -97,7 +104,7 @@ namespace Tetriblox.Presentation.Game
                 rt.localScale = Vector3.one * Mathf.Lerp(0.85f, 1.25f, pct);
                 yield return null;
             }
-            Destroy(obj);
+            PoolManager.Instance.DespawnToFactory(PoolKey, obj);
         }
     }
 }
